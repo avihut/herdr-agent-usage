@@ -6,6 +6,8 @@ The plan limits of your coding agents in [Herdr](https://herdr.dev)'s bottom bar
 
 - **Point at it** for a card with each limit: how much is used, when it resets, and when it will run out at your current pace. A click keeps the card open, and so does **Agent usage** in the command palette.
 - **Point at a limit in the card** for its chart: how it filled since the last reset, which models filled it, when you worked, and the forecast up to the next reset. Point at the chart for the time and the percentage there.
+- **What is wrong at the provider right now**, from its status page: a colored dot on its logo in the bar, and in the card what it is, how bad, for how long, and the last thing they said. A click opens the page.
+- **Offers and saved resets**, for each account that has them: an offer like "Up to 2x usage" with its end, over the limits, and the limit resets you have saved, with what each one refills and until when, under them. A click on an offer shows the announcement.
 - **Numbers or rings.** Right-click the item to change it, or use the switch in the card, or **Agent usage: numbers or rings** in the command palette. The outer ring is the weekly limit, then the session, and one model's limit in the middle.
 - **The same colors as the menu bar.** A bar has your Mac's accent color while the forecast is fine, and goes from yellow to red as running out gets likelier.
 - **All the accounts you switched on** in Agent Usage: Claude Code, Codex and the others.
@@ -60,9 +62,9 @@ The mod and its block aren't needed then.
 
 ## What it runs
 
-Every 30 seconds while the window shows, on this computer: `agent-usage accounts --raw`, then `agent-usage status --json` and `agent-usage limits --json` for each account. They answer from a file that Agent Usage's engine keeps. The mod itself never signs in, reads a credential or uses the network. It stores one thing, in Herdr: numbers or rings.
+Every 30 seconds while the window shows, on this computer: `agent-usage accounts --raw` and `agent-usage harnesses --json`, then `agent-usage status --json` and `agent-usage limits --json` for each account. They answer from a file that Agent Usage's engine keeps. The mod itself never signs in, reads a credential or uses the network. It stores one thing, in Herdr: numbers or rings.
 
-The models in a chart come from the sessions on this computer. The limits are the ones this computer's Agent Usage knows, also while you work in a space on another machine.
+Offers and saved resets are what Agent Usage found out about the account. The mod only shows them, it can't use a reset. The models in a chart come from the sessions on this computer. The limits are the ones this computer's Agent Usage knows, also while you work in a space on another machine.
 
 ## Work on it
 

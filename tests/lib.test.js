@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accountView, accountsOf, heightAt, placeOf, problemOf, readingAt, ringsOf, textColor, ticksOf, workAt } from "../mods/agent-usage/lib.js";
+import { accountView, accountsOf, heightAt, issuesOf, placeOf, problemOf, readingAt, ringsOf, textColor, ticksOf, workAt } from "../mods/agent-usage/lib.js";
 import { place } from "../scripts/place.js";
 
 const now = Date.parse("2026-01-07T12:00:00Z"), account = { id: "default", label: "dev@example.com" };
@@ -109,4 +109,53 @@ test("without a status bar it gets one", () => {
   assert.equal(place(root), null);
   assert.deepEqual(root.children[0].children.map((c) => [c.id, c.size?.px]), [["main", undefined], ["agent-usage", 28]]);
   assert.throws(() => place({ id: "root", type: "row" }), /by hand/);
+});
+
+const view = (more) => accountView(account, { ...status, ...more }, [], now);
+const said = (savedResets) => view({ savedResets }).resets.map((r) => [r.name, r.value, r.detail]);
+test("an offer shows until it ends, with the sentence it came with", () => {
+  const words = { headline: "Twice the usage", text: "Until Sunday.", source: "The provider's words" };
+  const offer = { label: "Up to 2x", caption: "Up to 2x usage", startsAt: at(0), endsAt: at(100), endsCaption: "ends Jan 8, 22:00", words };
+  assert.deepEqual(view({ promotions: [offer, { ...offer, endsAt: at(10) }] }).offers.map((o) => [o.name, o.value, o.words]), [["Up to 2x usage", "ends Jan 8, 22:00", words]]);
+  // Known only by its sentence: the headline is the name, and the end isn't told.
+  const [bare] = view({ promotions: [{ ...offer, label: "", caption: words.headline, endsCaption: "" }] }).offers;
+  assert.deepEqual([bare.name, bare.value, bare.words.headline], ["Twice the usage", null, null]);
+  assert.deepEqual([view({}).offers, view({}).resets], [[], []]);
+});
+test("saved resets, and never silence when nobody knows", () => {
+  const group = { caption: "2 saved Fable resets", endsAt: at(900), endsCaption: "until Feb 11, 10:00", detail: "Refills your Fable limit." };
+  const known = { state: "known", checkedAt: "2026-01-07T11:00:00Z", groups: [group, { ...group, endsAt: at(1) }] };
+  assert.deepEqual(said(known), [["2 saved Fable resets", "until Feb 11, 10:00", "Refills your Fable limit."]]);
+  assert.equal(said({ ...known, asOfCaption: "as of 09:10" })[0][2], "Refills your Fable limit. As of 09:10.");
+  // None is only believed for a day.
+  assert.deepEqual(said({ ...known, groups: [] }), []);
+  assert.deepEqual(said({ ...known, groups: [], checkedAt: "2026-01-05T11:00:00Z" }), [["Saved resets", "not checked yet", null]]);
+  assert.deepEqual(said({ state: "waiting", groups: [], waitCaption: "next check 20:55", nextCheckAt: at(90) }), [["Saved resets", "next check 20:55", null]]);
+  assert.deepEqual(said({ state: "waiting", groups: [], waitCaption: "checking…", nextCheckAt: at(1) }), [["Saved resets", "not checked yet", null]]);
+  assert.deepEqual(said({ state: "off", groups: [], offBecause: "turnedOff" }), []);
+  assert.deepEqual(said({ state: "off", groups: [], offBecause: "notShown", offCaption: "not asked yet: read the notice first" }), [["Saved resets", "not asked yet: read the notice first", null]]);
+});
+test("resets that can't be checked say why, and what was last known", () => {
+  const problem = { cause: "refused", caption: "can't check since Mon 14:10", detail: "Refused.", lastKnown: "Last known: 2." }, cant = { state: "cantCheck", groups: [], problem };
+  assert.deepEqual(said(cant), [["Saved resets", "can't check since Mon 14:10", "Refused. You may have one waiting."]]);
+  assert.equal(said({ ...cant, groups: [{ endsAt: at(900) }] })[0][2], "Refused. Last known: 2.");
+  assert.equal(view({ savedResets: cant }).resets[0].warn, true);
+  const [none] = view({ savedResets: { ...cant, problem: { cause: "notListed", caption: "no list", detail: "There is no list." } } }).resets;
+  assert.deepEqual([none.detail, none.warn], ["There is no list.", false]);
+});
+test("what is wrong at the providers whose accounts show, the worst first", () => {
+  const incident = (name, impact, more) => ({ name, impact, phase: "investigating", startedAt: "2026-01-07T09:54:00Z", lastMessage: " Looking into it. ", url: "https://example.com/i", ...more });
+  const page = { pageName: "Claude", pageURL: "https://example.com", checkedAt: "2026-01-07T11:58:00Z", okAt: "2026-01-07T11:58:00Z", stale: false, incidents: [incident("Slow", "minor"), incident("Down", "critical")],
+    maintenances: [{ name: "Upkeep", phase: "in_progress" }, { name: "Later", phase: "scheduled" }] };
+  const issues = (more, providers = ["claude"]) => issuesOf([{ id: "claude", serviceStatus: { ...page, ...more } }, { id: "codex" }], providers, now);
+  assert.deepEqual(issues().map((i) => [i.title, i.phase, i.text, i.message]), [["Claude: Down", "Investigating", "critical · for 2h 06m", "Looking into it."], ["Claude: Slow", "Investigating", "minor · for 2h 06m", "Looking into it."], ["Claude: Upkeep", "Maintenance", "", null]]);
+  assert.equal(issues()[2].impact, null);
+  assert.deepEqual([issues({}, ["codex"]), issues({ incidents: [], maintenances: [] }), issuesOf(null, ["claude"], now)], [[], [], []]);
+  // A page that couldn't be read for a while: the last it said, and when.
+  const [old] = issues({ okAt: "2026-01-07T09:00:00Z" });
+  assert.equal(old.old, true);
+  assert.match(old.text, / · as of \d\d:00$/);
+  // Only a link that is one, and a long message is cut between words.
+  assert.equal(issues({ incidents: [incident("x", "minor", { url: "file:///etc" })] })[0].url, "https://example.com");
+  assert.match(issues({ incidents: [incident("x", "minor", { lastMessage: "word ".repeat(60) })] })[0].message, /word…$/);
 });

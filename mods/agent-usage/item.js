@@ -6,22 +6,25 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, Popup } from "gpui-base";
 import { exec, settings, theme, window } from "herdr";
-import { Chart, Models, Rings, saying } from "./draw.js";
-import { accountView, accountsOf, color, problemOf, ringsOf, textColor } from "./lib.js";
+import { Arrow, Chart, Models, Rings, saying } from "./draw.js";
+import { accountView, accountsOf, color, issuesOf, problemOf, ringsOf, textColor } from "./lib.js";
 import { pointerGone, pointerMoved, within } from "./pointer.js";
 
 const EVERY = 30000, WIDTH = 340, GAP = 6, LOOK = "agent-usage.look";
-// The logos Herdr has among its program icons, by Agent Usage's name for the provider. One of a single color takes the provider's.
-const LOGOS = { claude: image, codex: image, antigravity: image, gemini: svg };
+// The logos Herdr has among its program icons, by Agent Usage's name for the provider. One of a single color takes the provider's, as an
+// image it has a faint square around it on light.
+const LOGOS = { claude: svg, codex: image, antigravity: image, gemini: svg };
 
 export class Usage {
   constructor(cx) {
     this.accounts = null; // null until the first answer
     this.problem = null;
+    this.issues = []; // what is wrong at the providers right now
     this.open = false; // the card shows
     this.pinned = false; // a click (or the palette) keeps it until the next one
     this.shown = null; // the limit whose chart shows, as "account/limit"
     this.at = null; // where the pointer is in the chart
+    this.told = null; // the offer whose sentence shows, as "account/offer"
     this.boxes = {};
     this.look = localStorage.getItem(LOOK) === "rings" ? "rings" : "numbers";
     this.load(cx);
@@ -46,11 +49,13 @@ export class Usage {
       return r.stdout;
     };
     try {
-      const list = accountsOf(await ask("accounts", "--raw"));
+      // An Agent Usage from before `harnesses` knows nothing about the providers, and the rest still shows.
+      const [tsv, harnesses] = await Promise.all([ask("accounts", "--raw"), ask("harnesses", "--json").then(JSON.parse).catch(() => null)]), list = accountsOf(tsv);
       this.accounts = await Promise.all(list.map(async (a) => {
         const [status, limits] = await Promise.all(["status", "limits"].map((noun) => ask(noun, "--json", "--account", a.id)));
         return accountView(a, JSON.parse(status), JSON.parse(limits), Date.now());
       }));
+      this.issues = issuesOf(harnesses, this.accounts.map((a) => a.provider), Date.now());
       this.problem = list.length ? null : { text: "No account is switched on in Agent Usage.", command: null };
     } catch (e) {
       // A slow or garbled answer keeps what was there. The next one is half a minute away.
@@ -62,7 +67,7 @@ export class Usage {
     this.watch?.cancel();
     this.watch = null;
     this.pinned = this.open = on;
-    this.boxes.card = null;
+    this.boxes.card = this.told = null;
     this.show(null, cx);
   }
 
@@ -116,8 +121,10 @@ export class Usage {
 
   short(t, a) {
     const rings = this.look === "rings" ? ringsOf(a.meters) : [];
+    const issue = this.issues.find((i) => i.provider === a.provider && i.impact);
     return h_flex().gap(4).items_center().flex_none()
-      .child(this.logo(a, 14))
+      .child(div().relative().flex_none().child(this.logo(a, 14))
+        .when(Boolean(issue), (el) => el.child(div().absolute().top(-2).right(-3).size(7).rounded(4).border(1).border_color(t.chrome).bg(this.alarm(t, issue)))))
       .when(Boolean(a.error), (el) => el.child(div().text_color(t.blocked).child("!")))
       .children(rings.some(Boolean) ? [Rings(rings.map((m) => m && { part: m.percent / 100, ink: this.ink(t, m) }), t.foreground, settings().zoom ?? 1)]
         : a.meters.map((m, i) => h_flex().items_center()
@@ -130,6 +137,10 @@ export class Usage {
   logo(a, size) {
     const draw = LOGOS[a.provider], ink = color(a.accent);
     return draw ? draw(`icons/${a.provider}.svg`).w(size).h(size).flex_none().when(draw === svg, (el) => el.text_color(ink)) : div().flex_none().text_color(ink).child(a.glyph);
+  }
+
+  alarm(t, issue) {
+    return issue.old || !issue.impact ? t.dim : color(issue.impact);
   }
 
   ink(t, m) {
@@ -167,7 +178,7 @@ export class Usage {
     const { accounts, problem } = this, times = [...new Set((accounts ?? []).map((a) => a.updated).filter(Boolean))];
     return this.panel(t, "card").gap(14)
       .on_mouse_down_out((e, cx) => { if (![this.boxes.item, this.shown && this.boxes.chart].some((b) => within(b, e.position))) this.pin(false, cx); })
-      .children(problem ? [this.trouble(t, problem)] : accounts.map((a) => this.account(t, a)))
+      .children(problem ? [this.trouble(t, problem)] : [...this.issues.slice(0, 3).map((i, k) => this.issue(t, i, k)), ...accounts.map((a) => this.account(t, a))])
       .when(!problem, (el) => el.child(h_flex().items_center().text_size(10.5).text_color(t.muted)
         .child(div().flex_1().child(times.length === 1 ? `Updated ${times[0]}` : "")).child(this.looks(t))));
   }
@@ -187,6 +198,19 @@ export class Usage {
         .child(this.copied ? "Copied" : command)));
   }
 
+  // Something wrong at a provider, as its status page tells it. A click opens the page.
+  issue(t, i, k) {
+    const more = this.issues.length - 3, ink = i.old || !i.impact ? t.muted : textColor(i.impact, !settings().dark);
+    return div().id(`agent-usage-issue-${k}`).relative().mx(-6).pl(18).pr(6).py(4).rounded(5)
+      .when(Boolean(i.url), (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).tooltip("Open the status page").on_click((_e, cx) => cx.open_url(i.url)))
+      .child(div().absolute().left(6).top(6).bottom(6).w(3).rounded(2).bg(this.alarm(t, i)))
+      .child(v_flex().w_full().gap(2)
+        .child(div().w_full().font_semibold().child(i.title))
+        .child(h_flex().gap(4).text_size(10.5).child(div().flex_none().text_color(ink).child(i.phase)).child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(i.text && `· ${i.text}`)))
+        .when(Boolean(i.message), (el) => el.child(this.small(t, i.message)))
+        .when(k === 2 && more > 0, (el) => el.child(this.small(t, `And ${more} more on the status page.`))));
+  }
+
   account(t, a) {
     return v_flex().gap(2)
       .child(h_flex().pb(4).gap(6).items_center()
@@ -195,8 +219,34 @@ export class Usage {
         .when(a.label !== a.agent, (el) => el.child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(a.label))))
       .when(Boolean(a.error), (el) => el.child(v_flex().gap(2).text_size(11).child(div().text_color(t.blocked).child(a.error.text))
         .when(Boolean(a.error.hint), (el) => el.child(div().text_color(t.muted).child(a.error.hint)))))
+      .children(a.offers.map((o) => this.offer(t, a, o)))
       .children(a.meters.map((m) => this.meter(t, a, m)))
-      .when(!a.meters.length && !a.error, (el) => el.child(div().text_size(11).text_color(t.muted).child("No limits reported yet.")));
+      .when(!a.meters.length && !a.error, (el) => el.child(div().text_size(11).text_color(t.muted).child("No limits reported yet.")))
+      .children(a.resets.map((r) => this.line(t, r.name, r.value, { quiet: r.unsure, warn: r.warn }).when(Boolean(r.detail), (el) => el.child(this.small(t, r.detail)))));
+  }
+
+  // Something about an account that isn't a limit: what it is, and until when.
+  line(t, name, value, { quiet, warn, more } = {}) {
+    return v_flex().mx(-6).px(6).py(4).gap(3).rounded(5)
+      .child(h_flex().gap(8).items_center()
+        .child(h_flex().flex_1().min_w(0).gap(4).items_center().child(div().min_w(0).truncate().text_color(quiet ? t.muted : t.foreground).child(name)).children(more ?? []))
+        .when(Boolean(value), (el) => el.child(div().flex_none().text_size(10.5).text_color(warn ? t.working : t.muted).child(value))));
+  }
+
+  small(t, text) {
+    return div().w_full().text_size(10.5).text_color(t.muted).child(text);
+  }
+
+  // An offer of the provider's. A click opens the sentence it was announced with, in quotes, and the next one closes it.
+  offer(t, a, o) {
+    if (!o.words) return this.line(t, o.name, o.value);
+    const key = `${a.id}/${o.id}`, open = this.told === key;
+    return this.line(t, o.name, o.value, { more: [Arrow(open, t.muted, settings().zoom ?? 1)] }).id(`agent-usage-offer-${key}`).cursor_pointer().hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => { this.told = open ? null : key; cx.notify(); })
+      .when(open, (el) => el
+        .when(Boolean(o.words.headline), (el) => el.child(div().text_size(10.5).font_semibold().child(o.words.headline)))
+        .when(Boolean(o.words.text), (el) => el.child(this.small(t, `“${o.words.text}”`)))
+        .child(div().text_size(10).text_color(t.dim).child(o.words.source)));
   }
 
   meter(t, a, m) {

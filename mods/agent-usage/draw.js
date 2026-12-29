@@ -20,6 +20,13 @@ export function Rings(parts, ground, zoom) {
     : [arc(radii[i], 1, track), ...(p.part > 0 ? [arc(radii[i], Math.min(1, Math.max(0.03, p.part)), p.ink)] : [])]));
 }
 
+// The arrow of something that opens: to the right, or down while it's open.
+export function Arrow(open, ink, zoom) {
+  const [from, ...rest] = (open ? [[1.5, 3], [4, 5.5], [6.5, 3]] : [[3, 1.5], [5.5, 4], [3, 6.5]]).map((p) => p.map((v) => v * zoom));
+  const path = rest.reduce((path, p) => path.line_to(...p), PathBuilder.stroke(1.2 * zoom).move_to(...from));
+  return div().relative().size(8).flex_none().child(window.paint_path(path.build(), ink).absolute().inset_0());
+}
+
 const PLOT = { width: 276, height: 118, axis: 36, strip: 4 };
 
 const across = (chart, ms) => 100 * (ms - chart.start) / (chart.end - chart.start), down = (p) => 100 - Math.min(100, p);

@@ -8,10 +8,14 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
 
 1. **The item**, 20px high in a 28px bar, 11.8px type. For each account the provider's logo at 14px, from Herdr's program icons, then a letter for each limit in `muted` and its number in medium weight, with a `dim` dot between them. A number is in `foreground`, or in the color of its risk.
    - As rings, 18px instead of the letters and numbers: each limit is a ring 1.75px wide that fills clockwise from the top, in the color its number has, over a track of 24% `foreground`. From the outside in: the weekly limit, the session, one model's. A limit that isn't there leaves its place empty, and a lone one is the outer ring.
+   - While something is wrong at the provider, a 7px dot at the top right of its logo, in the color of the worst: yellow for minor, orange for major, red for critical.
 2. **The card**, 340px wide, over the item with its right edge on the item's. On `popover` with a 1px `border`, 8px corners and a shadow. For each account:
+   - Before the first account, what is wrong at the providers now, the worst first and three at most. A rail 3px wide at the left in its color, "Claude: Slow answers from several models" in semibold, "Monitoring · minor · for 2h 06m" with the first word in the color, and the last message in `muted`, cut after 160 letters. Maintenance that has begun is there too, in grey.
    - A heading: the logo, the agent in semibold, the account's label in `muted`.
    - Each limit: its name at 12px and the percentage in semibold at the right, a round bar 5px high on `input`, and a 10.5px line in `muted`, "resets Sun 20:00", followed by "· runs out Sat 14:00" in the color of the risk. When it won't run out but gets close, "· about 90% by then".
    - The bar has the accent color of the Mac. With a risk it has the risk's color, from yellow to red.
+   - Over the limits the provider's offers that run now, "Up to 2x usage" at 12px with a small arrow and "ends Jan 4, 13:00" in `muted` at the right. Open, it has the announcement under it: its headline in semibold, its text in quotes in `muted`, and whose words they are in `dim`.
+   - Under the limits the resets the account has saved, "2 saved Fable resets" and "until Feb 14, 10:30" in the same way, with what they refill in `muted` below.
 3. At the bottom of the card "Updated 13:58", when all accounts were read at the same time, and a switch, Numbers or Rings.
 4. **The chart**, a second card of the same width at the left of the first, their bottoms level. The limit it's about has a `hover` ground in the card. In a window too narrow for both it's above.
    - Its name, and at the right "59% now".
@@ -25,6 +29,9 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
 - Resting on the item for 0.2 s opens the card, and leaving both for 0.3 s closes it. A click keeps it open until the next one or a click elsewhere. **Agent usage** in the palette does the same.
 - Resting on a limit in the card for 0.2 s opens its chart, and it stays while the pointer goes to it. Another limit crossed on the way doesn't take over. On the chart a line follows the pointer, and the corner says "Tue 22:24 · 44%", "Fri 00:48 · about 77%" in the forecast, or on the strip "worked Tue 09:10–11:40 · 2h 30m". The models' parts are the ones at that time.
 - A right-click on the item changes between numbers and rings. So do the switch and the palette. It's remembered.
+- A click on something that is wrong opens its page. Only a status page read in the last half hour keeps its color. After that it's grey with "as of 11:10". Something without an impact, and maintenance, puts no dot in the bar. When everything is fine, nothing is said.
+- A click on an offer shows its announcement, and the next one hides it. An offer and a reset go at the first reading after their end, also when the program itself hasn't noticed it.
+- Saved resets that can't be listed say why: "Saved resets" in `muted` with "next check 20:55", or since when they can't be checked in `working` and "You may have one waiting." below. No line at all means that there are none, or that a person turned the question off.
 - A reading that is stale is grey. One that is old also has its time, "as of Mon 13:58", and no forecast. No reading is a dash, never 0.
 - An account's error is in `blocked` over its limits, with the hint under it. In the item it's a `!`.
 - Without the program the item is "Usage !" and the card shows the command that installs it, and without the engine the one that starts it. A click copies the command.
@@ -35,7 +42,7 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
 - `mods/agent-usage/item.js` is the item and its card, a plain class that any mod can hold. `lib.js` decides the words and colors and imports nothing, so Node can test it. `draw.js` paints the rings and the chart. `pointer.js` knows when the pointer has left. `main.js` makes the item a block of its own.
 - `scripts/place.js` puts that block in a layout: in a row with the `status` block, or as a 28px bar at the end of the `work` column.
 - From `herdr`: `exec`, `layout`, `nextCommand`, `run`, `settings`, `theme`, `window`. From `gpui-base`: `Popup`. From `gpui-kit`: `PathBuilder` and `window.paint_path`. `localStorage` for the look. Commands: `layout.resize`.
-- Programs, every 30 seconds: `agent-usage accounts --raw`, and for each account that is on `agent-usage status --json --account <id>` and `agent-usage limits --json --account <id>`.
+- Programs, every 30 seconds: `agent-usage accounts --raw`, `agent-usage harnesses --json`, and for each account that is on `agent-usage status --json --account <id>` and `agent-usage limits --json --account <id>`.
 
 ## Watch out
 
@@ -48,6 +55,11 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
 - Herdr stops a frame that takes about 0.1 s, and every step of the pointer on the chart is a frame. Give a curve to `add_polygon` in one call, and keep the built paths until the next reading.
 - Numbers in path coordinates and line widths are window pixels: multiply them by `settings().zoom`. Percentages need nothing.
 - An arc can't end where it starts, so a full ring is two.
+- `agent-usage health` is only about the agent that has the focus in Agent Usage, whatever `--provider` says. `harnesses --json` has the `serviceStatus` of all of them. One without it has no status page, which isn't the same as being fine.
+- A flex row that centers its children gives an empty one no height. Place a rail with `absolute()`.
+- Offers and saved resets are in `status --json`, as `promotions` and `savedResets`. "None" is only `known` without groups and with an answer from the last day. Don't show the other states as nothing.
+- An offer's sentence is the provider's text: show it as plain text in quotes.
+- `image()` draws a faint square around a logo on light. `svg()` with a color doesn't, so it's the one for a logo of a single color.
 - `accounts --json` is hundreds of kilobytes, with the whole activity. `--raw` is one line for each account. Find its columns by the names in the first line.
 - `theme()` has no light or dark flag. `settings().dark` has it. The risk colors are made for dark, so as text on light they are multiplied by 0.62.
 - The command can't tell that its engine died. A reading older than 90 minutes counts as old here.

@@ -25,6 +25,7 @@ export function accountView(account, status, limits, now) {
   const error = status.error ? { text: status.error.text, hint: status.error.hint ?? null } : null;
   return {
     id: account.id, label: account.label, agent: status.agentName, provider: status.providerID, glyph: status.glyph, accent: status.accent, fill: status.systemAccent ?? status.accent,
+    offers: offersOf(status.promotions, now), resets: resetsOf(status.savedResets, now),
     updated: read > 0 ? stamp(read, now) : null, error, meters: (limits ?? []).map((m) => meterView(m, old, status.stale)),
   };
 }
@@ -41,6 +42,56 @@ function meterView(m, old, stale) {
 }
 
 const HOUR = 3600000, DAY = 24 * HOUR;
+const over = (end, now) => Date.parse(end ?? "") <= now;
+
+// The provider's offers that run now, like "Up to 2x usage", each with its end and the provider's own sentence about it if it has
+// one. An offer known only by its sentence has the headline as its name, so that isn't said twice.
+function offersOf(promotions, now) {
+  return (promotions ?? []).filter((p) => !over(p.endsAt, now)).map((p) => ({
+    id: `${p.caption} ${p.startsAt}`, name: p.caption, value: p.endsCaption || null,
+    words: p.words ? { headline: p.label ? p.words.headline : null, text: p.words.text ?? null, source: p.words.source } : null,
+  }));
+}
+
+// What is wrong at the providers right now, from `agent-usage harnesses --json`, which has each one's public status page: the worst
+// first, and maintenance that has begun last. `providers` are the ones whose accounts show.
+const IMPACT = { critical: { red: 1, green: 0.27, blue: 0.23 }, major: { red: 1, green: 0.58, blue: 0 }, minor: { red: 1, green: 0.8, blue: 0 } }, WORST = Object.keys(IMPACT);
+const words = (s) => s && `${s[0].toUpperCase()}${s.slice(1).replaceAll("_", " ")}`;
+const lasting = (ms) => { const m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60); return h >= 48 ? `${Math.floor(h / 24)} days` : h ? `${h}h ${two(m % 60)}m` : `${m}m`; };
+const cut = (s, most) => (s.length <= most ? s : `${s.slice(0, most).replace(/\s+\S*$/, "")}…`);
+export function issuesOf(harnesses, providers, now) {
+  return (harnesses ?? []).filter((h) => h.serviceStatus && providers.includes(h.id)).flatMap(({ id, serviceStatus: page }) => {
+    // The page is read every few minutes, so one from longer ago can be wrong by now.
+    const read = Date.parse(page.okAt ?? page.checkedAt), old = page.stale || now - read > HOUR / 2 ? `as of ${stamp(read, now)}` : null;
+    const issue = (i, more) => ({ provider: id, title: `${page.pageName}: ${i.name}`, old: Boolean(old), url: [i.url, page.pageURL].find((u) => u?.startsWith("https://")) ?? null, ...more });
+    return [
+      ...(page.incidents ?? []).map((i) => issue(i, {
+        impact: IMPACT[i.impact] ?? null, phase: words(i.phase), rank: WORST.includes(i.impact) ? WORST.indexOf(i.impact) : WORST.length,
+        text: [WORST.includes(i.impact) && i.impact, `for ${lasting(now - Date.parse(i.startedAt))}`, old].filter(Boolean).join(" · "), message: i.lastMessage ? cut(i.lastMessage.trim(), 160) : null,
+      })),
+      ...(page.maintenances ?? []).filter((m) => m.phase === "in_progress" || m.phase === "verifying").map((m) => issue(m, {
+        impact: null, phase: "Maintenance", rank: WORST.length + 1, text: [m.windowEnd && !over(m.windowEnd, now) && `until ${stamp(Date.parse(m.windowEnd), now)}`, old].filter(Boolean).join(" · "), message: null,
+      })),
+    ];
+  }).sort((a, b) => a.rank - b.rank);
+}
+
+// The resets the account has saved, or why nobody can say. No line at all only for a clear "none", and when a person turned the
+// question off: a blank reads as "none".
+function resetsOf(saved, now) {
+  if (!saved) return [];
+  const line = (value, more) => [{ name: "Saved resets", value, detail: null, unsure: true, warn: false, ...more }];
+  if (saved.offBecause === "notShown") return line(saved.offCaption ?? "not asked yet");
+  const groups = (saved.groups ?? []).filter((g) => !over(g.endsAt, now)), sentence = (s) => s && `${s[0].toUpperCase()}${s.slice(1)}.`;
+  if (saved.state === "waiting") return line(over(saved.nextCheckAt, now) ? "not checked yet" : saved.waitCaption ?? "not checked yet");
+  if (saved.state === "cantCheck") {
+    const { caption, detail, cause, lastKnown } = saved.problem ?? {}, none = cause === "notListed";
+    return line(caption ?? "can't check", { warn: !none, detail: [detail, groups.length ? lastKnown : none ? null : "You may have one waiting."].filter(Boolean).join(" ") || null });
+  }
+  if (saved.state !== "known") return [];
+  if (!groups.length) return Math.abs(now - Date.parse(saved.checkedAt ?? "")) < DAY ? [] : line("not checked yet");
+  return groups.map((g) => ({ name: g.caption, value: g.endsCaption ?? null, detail: [g.detail, sentence(saved.asOfCaption)].filter(Boolean).join(" ") || null, unsure: false, warn: false }));
+}
 const pointsOf = (list) => (list ?? []).map((p) => [Date.parse(p.t), p.percent]);
 
 // The limit's current window as a chart, in milliseconds and percent, or null when there is too little to draw. `f` is the
