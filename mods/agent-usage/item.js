@@ -257,8 +257,11 @@ export class Usage {
       .child(h_flex().gap(8).items_center()
         .child(div().flex_1().min_w(0).truncate().child(m.label))
         .child(div().flex_none().font_semibold().text_color(m.grey ? t.muted : t.foreground).child(m.percent === null ? "—" : `${m.percent}%`)))
-      .child(h_flex().w_full().h(5).rounded(3).bg(t.input).overflow_hidden()
-        .when(m.percent > 0, (el) => el.child(div().h(5).rounded(3).min_w(5).w(`${Math.min(100, m.percent)}%`).bg(fill))))
+      .child(div().relative().w_full()
+        .child(h_flex().w_full().h(5).rounded(3).bg(t.input).overflow_hidden()
+          .when(m.percent > 0, (el) => el.child(div().h(5).rounded(3).min_w(5).w(`${Math.min(100, m.percent)}%`).bg(fill))))
+        // How much of the limit's time has passed. A bar that is past the notch fills faster than the time goes by.
+        .when(m.passed !== null, (el) => el.child(div().absolute().top(-2).left(`${100 * m.passed}%`).ml(-1).w(2).h(9).rounded(1).bg(m.grey ? t.muted : t.foreground))))
       .when(Boolean(lines), (el) => el.child(h_flex().gap(4).text_size(10.5).text_color(t.muted).overflow_hidden()
         .child(div().flex_none().child(m.caption))
         .when(Boolean(m.forecast), (el) => el.child(div().flex_1().min_w(0).truncate().text_color(m.risk ? textColor(m.risk, !settings().dark) : t.working)

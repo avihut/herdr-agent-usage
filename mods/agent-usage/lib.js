@@ -26,18 +26,18 @@ export function accountView(account, status, limits, now) {
   return {
     id: account.id, label: account.label, agent: status.agentName, provider: status.providerID, glyph: status.glyph, accent: status.accent, fill: status.systemAccent ?? status.accent,
     offers: offersOf(status.promotions, now), resets: resetsOf(status.savedResets, now),
-    updated: read > 0 ? stamp(read, now) : null, error, meters: (limits ?? []).map((m) => meterView(m, old, status.stale)),
+    updated: read > 0 ? stamp(read, now) : null, error, meters: (limits ?? []).map((m) => meterView(m, old, status.stale, now)),
   };
 }
 
-function meterView(m, old, stale) {
+function meterView(m, old, stale, now) {
   const percent = m.percent ?? null, f = old ? null : m.forecast, risk = old ? null : m.risk ?? null;
   // Why a bar has a risk's color although it won't run out.
   const near = risk && f?.projectedAtReset != null && percent < 100 ? `about ${f.projectedAtReset}% by then` : null;
   return {
     id: m.id, rank: m.rank, tag: m.tag, label: m.label, percent, grey: Boolean(old || stale), risk, level: m.level,
     caption: [m.resetCaption, old].filter(Boolean).join(" · "), forecast: f?.caption ?? near,
-    chart: chartOf(m, f),
+    passed: passedOf(m, now), chart: chartOf(m, f),
   };
 }
 
@@ -94,11 +94,23 @@ function resetsOf(saved, now) {
 }
 const pointsOf = (list) => (list ?? []).map((p) => [Date.parse(p.t), p.percent]);
 
+// When the limit's current window began and when it resets, or null when there is none, as before a session's first message.
+function windowOf(m) {
+  const end = Date.parse(m.resetsAt ?? ""), start = end - (m.limitWindow ?? 0) * 1000;
+  return end > start ? [start, end] : null;
+}
+
+// How much of that time has passed, from 0 to 1.
+function passedOf(m, now) {
+  const [start, end] = windowOf(m) ?? [];
+  return now >= start && now < end ? (now - start) / (end - start) : null;
+}
+
 // The limit's current window as a chart, in milliseconds and percent, or null when there is too little to draw. `f` is the
 // forecast, null for an old reading.
 function chartOf(m, f) {
-  const end = Date.parse(m.resetsAt ?? ""), start = end - (m.limitWindow ?? 0) * 1000;
-  if (!(end > start)) return null;
+  const [start, end] = windowOf(m) ?? [];
+  if (!end) return null;
   const line = pointsOf(m.series).filter(([t]) => t >= start && t <= end);
   // The reading that lands on the reset can still be the last window's.
   if (line.length > 1 && line[0][0] - start < 10 * 60000 && line[0][1] > line[1][1]) line.shift();

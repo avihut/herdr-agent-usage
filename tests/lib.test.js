@@ -45,6 +45,11 @@ test("a chart holds its own window only", () => {
   assert.equal(chart.runsOut, null);
   assert.equal(meter({ ...drawn, forecast: { ...drawn.forecast, exhaustsAt: at(120) } }).chart.runsOut, Date.parse(at(120)));
 });
+test("how much of a limit's time has passed, only while it runs", () => {
+  const passed = (more) => meter({ ...drawn, ...more }).passed;
+  assert.equal(passed().toFixed(3), (66 / 168).toFixed(3));
+  assert.deepEqual([passed({ resetsAt: undefined }), passed({ limitWindow: undefined }), passed({ resetsAt: at(1) })], [null, null, null]);
+});
 test("no curves that say nothing about percent, and no chart without readings", () => {
   const still = drawn.series.map((p, i) => (i < 2 ? p : { ...p, percent: 0 }));
   assert.deepEqual(meter({ ...drawn, percent: 0, series: still }).chart.models, []);

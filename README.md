@@ -4,7 +4,7 @@
 
 The plan limits of your coding agents in [Herdr](https://herdr.dev)'s bottom bar: `S34 · W59 · F22` beside the provider's logo, or the same as rings. It's [Agent Usage](https://github.com/avihut/agent-usage)'s menu bar item, inside Herdr.
 
-- **Point at it** for a card with each limit: how much is used, when it resets, and when it will run out at your current pace. A click keeps the card open, and so does **Agent usage** in the command palette.
+- **Point at it** for a card with each limit: how much is used, when it resets, and when it will run out at your current pace. The notch on a bar is how much of the limit's time has passed, so a bar that is past its notch fills faster than the time goes by. A click keeps the card open, and so does **Agent usage** in the command palette.
 - **Point at a limit in the card** for its chart: how it filled since the last reset, which models filled it, when you worked, and the forecast up to the next reset. Point at the chart for the time and the percentage there.
 - **What is wrong at the provider right now**, from its status page: a colored dot on its logo in the bar, and in the card what it is, how bad, for how long, and the last thing they said. A click opens the page.
 - **Offers and saved resets**, for each account that has them: an offer like "Up to 2x usage" with its end, over the limits, and the limit resets you have saved, with what each one refills and until when, under them. A click on an offer shows the announcement.

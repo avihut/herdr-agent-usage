@@ -27,14 +27,15 @@ const drawn = (percent, { hours, left, share, to, out }) => {
 };
 const WEEK = { hours: 168, left: 102 };
 const chartOf = (m, how) => { const { forecast, ...rest } = drawn(m.percent, how); return { ...m, ...rest, forecast: { ...m.forecast, ...forecast } }; };
-const session = meter("S", "Session (5h)", 34, "resets in 2h 49m", { forecast: { projectedAtReset: 61 } });
-const week = meter("W", "Weekly · all models", 59, "resets Sun 20:00", { risk: { red: 1, green: 0.62, blue: 0.11 }, forecast: { caption: "runs out Sat 14:00 · ~$38 extra (≈11% over)", overshoot: {} } });
-const fable = meter("F", "Weekly · Fable", 22, "resets Sun 20:00", { forecast: { projectedAtReset: 40 } });
+const ends = (hours, left) => ({ resetsAt: iso(now + left * HOUR), limitWindow: hours * 3600 }), WEEKLY = ends(WEEK.hours, WEEK.left);
+const session = meter("S", "Session (5h)", 34, "resets in 2h 49m", { ...ends(5, 2.82), forecast: { projectedAtReset: 61 } });
+const week = meter("W", "Weekly · all models", 59, "resets Sun 20:00", { ...WEEKLY, risk: { red: 1, green: 0.62, blue: 0.11 }, forecast: { caption: "runs out Sat 14:00 · ~$38 extra (≈11% over)", overshoot: {} } });
+const fable = meter("F", "Weekly · Fable", 22, "resets Sun 20:00", { ...WEEKLY, forecast: { projectedAtReset: 40 } });
 const spent = { ...week, percent: 100, level: "critical", risk: { red: 1, green: 0.271, blue: 0.227 }, forecast: { caption: "spent at 11:20" } };
 const me = { id: "default", label: "dev@example.com" }, work = { id: "w", label: "someone.with.a.long.address@example.com" }, other = { id: "codex", label: "Codex" };
 const one = (status, limits, a = me) => accountView(a, status, limits, now);
 const show = (...accounts) => ({ accounts, problem: null, open: true });
-const several = show(one(claude, [session, week, fable]), one({ ...claude, error: { text: "Signed out", hint: "Run claude and sign in again" } }, [], work), one(codex, [meter("W", "Weekly", 41, "resets Fri 14:00")], other));
+const several = show(one(claude, [session, week, fable]), one({ ...claude, error: { text: "Signed out", hint: "Run claude and sign in again" } }, [], work), one(codex, [meter("W", "Weekly", 41, "resets Fri 14:00", ends(168, 48))], other));
 
 // An offer with the sentence it was announced with, and saved resets in each way the command answers.
 const offer = { label: "Up to 2x", caption: "Up to 2x usage", startsAt: "2025-12-30T00:00:00Z", endsAt: iso(now + 108 * HOUR), endsCaption: "ends Jan 12, 02:00", words: { headline: "Twice the usage", text: "For the new year, your limits are up to twice as high until January 11. This is a made-up announcement that is long enough to take a few lines in the card.", source: "The provider's words, from its program" } };
@@ -63,7 +64,7 @@ const upkeep = { name: "Moving to new machines", phase: "in_progress", windowEnd
 export const states = {
   everything: { ...several, look: "rings", issues: page([slow]) },
   issue: { ...show(one(gift, [session, week, fable])), issues: page([slow]) },
-  issuesMany: { ...show(one(claude, [week]), one(codex, [meter("W", "Weekly", 41, "resets Fri 14:00")], other)), look: "rings", issues: page([slow, down, gone, notice]) },
+  issuesMany: { ...show(one(claude, [week]), one(codex, [meter("W", "Weekly", 41, "resets Fri 14:00", ends(168, 48))], other)), look: "rings", issues: page([slow, down, gone, notice]) },
   issueOld: { ...show(one(claude, [week])), issues: page([down], { okAt: "2026-01-07T09:10:00Z", stale: true }) },
   issueQuiet: { ...show(one(claude, [week])), issues: page([notice], { maintenances: [upkeep, { ...upkeep, phase: "scheduled" }] }) },
   chart: { ...drawnOne, shown: "default/W" },
@@ -79,7 +80,7 @@ export const states = {
   logos: show(...[claude, codex, gemini, antigravity, unknown].map((s, i) => one(s, [meter("W", "Weekly", 20 + i, "resets Fri 14:00")], { id: `${i}`, label: s.agentName }))),
   gifts: show(one(gift, [session, week, fable])),
   giftsTold: { ...show(one({ ...gift, savedResets: known(reset, whole) }, [week, fable])), told: `default/${offer.caption} ${offer.startsAt}` },
-  giftsSeveral: show(one(gift, [session, week, fable]), one({ ...claude, promotions: [{ ...offer, label: "", caption: "An offer with a headline that is much too long for its line", endsCaption: "", words: { ...offer.words, text: undefined } }], savedResets: { state: "waiting", waitCaption: "next check 20:55", nextCheckAt: iso(now + HOUR) } }, [week], work), one(codex, [meter("W", "Weekly", 41, "resets Fri 14:00")], other)),
+  giftsSeveral: show(one(gift, [session, week, fable]), one({ ...claude, promotions: [{ ...offer, label: "", caption: "An offer with a headline that is much too long for its line", endsCaption: "", words: { ...offer.words, text: undefined } }], savedResets: { state: "waiting", waitCaption: "next check 20:55", nextCheckAt: iso(now + HOUR) } }, [week], work), one(codex, [meter("W", "Weekly", 41, "resets Fri 14:00", ends(168, 48))], other)),
   resetsCantCheck: show(one({ ...claude, savedResets: cant }, [week]), one({ ...claude, savedResets: { ...cant, groups: [reset] } }, [week], work)),
   resetsNoList: show(one({ ...claude, savedResets: { ...cant, problem: { cause: "notListed", caption: "no list", detail: "Anthropic gives this account no list of saved resets." } } }, [week]), one({ ...claude, savedResets: { state: "off", offBecause: "notShown", offCaption: "not asked yet: read the notice first" } }, [week], work)),
   rings: { ...several, look: "rings" },
@@ -91,7 +92,7 @@ export const states = {
   closed: { ...several, open: false },
   one: show(one(claude, [session, week, fable])),
   several,
-  near: show(one(claude, [meter("W", "Weekly · all models", 22, "resets Sun 20:00", { risk: { red: 1, green: 0.65, blue: 0.1 }, forecast: { projectedAtReset: 90 } }), fable])),
+  near: show(one(claude, [meter("W", "Weekly · all models", 22, "resets Sun 20:00", { ...WEEKLY, risk: { red: 1, green: 0.65, blue: 0.1 }, forecast: { projectedAtReset: 90 } }), fable])),
   spent: show(one(claude, [session, spent])),
   empty: show(one(claude, [meter("S", "Session (5h)", 0, null), meter("W", "Weekly · all models", null, null)])),
   old: show(one({ ...claude, fetchedAt: "2026-01-05T11:58:00Z" }, [session, week])),

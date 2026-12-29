@@ -13,6 +13,7 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
    - Before the first account, what is wrong at the providers now, the worst first and three at most. A rail 3px wide at the left in its color, "Claude: Slow answers from several models" in semibold, "Monitoring · minor · for 2h 06m" with the first word in the color, and the last message in `muted`, cut after 160 letters. Maintenance that has begun is there too, in grey.
    - A heading: the logo, the agent in semibold, the account's label in `muted`.
    - Each limit: its name at 12px and the percentage in semibold at the right, a round bar 5px high on `input`, and a 10.5px line in `muted`, "resets Sun 20:00", followed by "· runs out Sat 14:00" in the color of the risk. When it won't run out but gets close, "· about 90% by then".
+   - On the bar a notch, 2 by 9px in `foreground`, where the time is between the last reset and the next: in the middle when half of the limit's time has passed. In `muted` on an old reading. None when the limit has no running window.
    - The bar has the accent color of the Mac. With a risk it has the risk's color, from yellow to red.
    - Over the limits the provider's offers that run now, "Up to 2x usage" at 12px with a small arrow and "ends Jan 4, 13:00" in `muted` at the right. Open, it has the announcement under it: its headline in semibold, its text in quotes in `muted`, and whose words they are in `dim`.
    - Under the limits the resets the account has saved, "2 saved Fable resets" and "until Feb 14, 10:30" in the same way, with what they refill in `muted` below.
@@ -35,7 +36,7 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
 - A reading that is stale is grey. One that is old also has its time, "as of Mon 13:58", and no forecast. No reading is a dash, never 0.
 - An account's error is in `blocked` over its limits, with the hint under it. In the item it's a `!`.
 - Without the program the item is "Usage !" and the card shows the command that installs it, and without the engine the one that starts it. A click copies the command.
-- The agents' statuses play no part. Nothing moves.
+- The agents' statuses play no part. Nothing moves but the notch, a little at each reading.
 
 ## Built from
 
