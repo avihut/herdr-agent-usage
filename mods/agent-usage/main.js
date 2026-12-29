@@ -9,7 +9,11 @@ export default class AgentUsage extends View {
   init(_props, cx) {
     this.usage = new Usage(cx);
     cx.spawn(async (cx) => {
-      for (;;) if (await nextCommand() === "show") this.usage.pin(!this.usage.pinned, cx);
+      for (;;) {
+        const command = await nextCommand();
+        if (command === "show") this.usage.pin(!this.usage.pinned, cx);
+        if (command === "look") this.usage.flip(cx);
+      }
     });
   }
 

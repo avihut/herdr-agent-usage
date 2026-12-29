@@ -1,10 +1,12 @@
 # Agent usage for Herdr
 
-![The item and its card, with several accounts and with one](preview.png)
+![The item with its card and a chart, and as rings with several accounts](preview.png)
 
-The plan limits of your coding agents in [Herdr](https://herdr.dev)'s bottom bar: `✳ S34 · W59 · F22`. It's [Agent Usage](https://github.com/avihut/agent-usage)'s menu bar item, inside Herdr.
+The plan limits of your coding agents in [Herdr](https://herdr.dev)'s bottom bar: `S34 · W59 · F22` beside the provider's logo, or the same as rings. It's [Agent Usage](https://github.com/avihut/agent-usage)'s menu bar item, inside Herdr.
 
 - **Point at it** for a card with each limit: how much is used, when it resets, and when it will run out at your current pace. A click keeps the card open, and so does **Agent usage** in the command palette.
+- **Point at a limit in the card** for its chart: how it filled since the last reset, which models filled it, when you worked, and the forecast up to the next reset. Point at the chart for the time and the percentage there.
+- **Numbers or rings.** Right-click the item to change it, or use the switch in the card, or **Agent usage: numbers or rings** in the command palette. The outer ring is the weekly limit, then the session, and one model's limit in the middle.
 - **The same colors as the menu bar.** A bar has your Mac's accent color while the forecast is fine, and goes from yellow to red as running out gets likelier.
 - **All the accounts you switched on** in Agent Usage: Claude Code, Codex and the others.
 - **Says when a number is old.** An old reading turns grey with the time it was taken, and an account that is signed out says so.
@@ -44,7 +46,7 @@ To remove it, take the block out of the layout and delete the `mods/agent-usage`
 
 ### In a bar of your own
 
-If you have a mod that draws your bar, it can hold the item anywhere among its own. Copy `item.js`, `lib.js` and `pointer.js` into an `agent-usage` folder inside that mod (`mise run embed <mod>` does it), then:
+If you have a mod that draws your bar, it can hold the item anywhere among its own. Copy `item.js`, `lib.js`, `draw.js` and `pointer.js` into an `agent-usage` folder inside that mod (`mise run embed <mod>` does it), then:
 
 ```js
 import { Usage } from "./agent-usage/item.js";
@@ -58,19 +60,19 @@ The mod and its block aren't needed then.
 
 ## What it runs
 
-Every 30 seconds while the window shows, on this computer: `agent-usage accounts --raw`, then `agent-usage status --json` and `agent-usage limits --json` for each account. They answer from a file that Agent Usage's engine keeps. The mod itself never signs in, reads a credential, uses the network or stores anything.
+Every 30 seconds while the window shows, on this computer: `agent-usage accounts --raw`, then `agent-usage status --json` and `agent-usage limits --json` for each account. They answer from a file that Agent Usage's engine keeps. The mod itself never signs in, reads a credential or uses the network. It stores one thing, in Herdr: numbers or rings.
 
-The limits are the ones this computer's Agent Usage knows, also while you work in a space on another machine.
+The models in a chart come from the sessions on this computer. The limits are the ones this computer's Agent Usage knows, also while you work in a space on another machine.
 
 ## Work on it
 
 ```sh
 daft clone https://github.com/avihut/herdr-agent-usage && cd herdr-agent-usage/master
-mise run test      # what it decides: words and colors, and where it goes in a layout
+mise run test      # what it decides: words, colors and chart data, what hovering opens, and where it goes in a layout
 mise run check     # loads it in Herdr and draws each of its states, in dark and light
 mise run install   # copies it into ~/.config/herdr-app/mods
 mise run place <layout>
 mise run embed <mod>
 ```
 
-[RECIPE.md](RECIPE.md) describes it well enough to build again from scratch. MIT licensed.
+[RECIPE.md](RECIPE.md) describes it well enough to build again from scratch. MIT licensed. The logos are Herdr's own program icons and belong to their companies. They aren't in this repo.

@@ -1,26 +1,31 @@
 // Loads the mod in Herdr's checker, then draws every state there. The checker alone sees only the first frame, "loading".
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { mkdtempSync, rmSync, cpSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { stage } from "./stage.js";
 
-function check(folder, what) {
-  const r = spawnSync("herdr-app", ["check", folder], { encoding: "utf8" });
-  if (r.error || r.status !== 0) { console.error(`${what}: ${r.error?.message ?? (r.stderr || r.stdout).trim()}`); process.exitCode = 1; }
-  else console.log(`${what}: ok`);
-}
-check(resolve(import.meta.dirname, "../mods/agent-usage"), "agent-usage");
+const check = (folder, what) => new Promise((done) => execFile("herdr-app", ["check", folder], (error, stdout, stderr) => {
+  if (error) { console.error(`${what}: ${(stderr || stdout || error.message).trim()}`); process.exitCode = 1; } else console.log(`${what}: ok`);
+  done();
+}));
 const temp = mkdtempSync(join(tmpdir(), "herdr-agent-usage-"));
 try {
   writeFileSync(join(temp, "package.json"), '{ "type": "module" }');
-  for (const f of ["states.js"]) cpSync(join(import.meta.dirname, f), join(temp, f));
+  for (const f of ["states.js", "now.js"]) cpSync(join(import.meta.dirname, f), join(temp, f));
   cpSync(resolve(import.meta.dirname, "../mods/agent-usage/lib.js"), join(temp, "lib.js"));
-  const { states } = await import(pathToFileURL(join(temp, "states.js")));
-  for (const light of [false, true]) {
-    const to = join(temp, light ? "light" : "dark");
-    stage(to, Object.keys(states), { light });
-    check(to, `${Object.keys(states).length} states, ${light ? "light" : "dark"}`);
+  const { states } = await import(pathToFileURL(join(temp, "states.js"))), names = Object.keys(states), runs = [[resolve(import.meta.dirname, "../mods/agent-usage"), "agent-usage"]];
+  // Herdr stops a frame that takes long, so a frame has only a few of them, and a single chart.
+  const groups = names.filter((n) => states[n].shown).map((n) => [n]), rest = names.filter((n) => !states[n].shown);
+  while (rest.length) groups.push(rest.splice(0, 5));
+  for (const theme of ["dark", "light"]) for (const [i, some] of groups.entries()) {
+    // On light only the colors differ, which two of the charts show.
+    if (theme === "light" && states[some[0]].shown && !["chart", "chartOld"].includes(some[0])) continue;
+    const to = join(temp, `${theme}-${i}`);
+    stage(to, some, { light: theme === "light" });
+    runs.push([to, `${theme}: ${some.join(", ")}`]);
   }
+  // Two at a time: more hold each other up.
+  await Promise.all([1, 2].map(async () => { while (runs.length) await check(...runs.shift()); }));
 } finally { rmSync(temp, { recursive: true, force: true }); }

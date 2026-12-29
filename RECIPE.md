@@ -1,21 +1,30 @@
 # Agent usage
 
-An item in the bottom bar with the plan limits of your coding agents, `✳ S34 · W59 · F22`, and a card that says when each one resets and when it will run out. It repeats the menu bar item of [Agent Usage](https://github.com/avihut/agent-usage) and gets its numbers from that program's command.
+An item in the bottom bar with the plan limits of your coding agents, `S34 · W59 · F22` beside the provider's logo or the same as rings, a card that says when each one resets and when it will run out, and a chart of each. It repeats the menu bar item of [Agent Usage](https://github.com/avihut/agent-usage) and gets its numbers from that program's command.
 
 ![Agent usage](preview.png)
 
 ## What you see
 
-1. **The item**, 20px high in a 28px bar, 11.8px type. For each account the agent's sign in its own color, then a letter for each limit in `muted` and its number in medium weight, with a `dim` dot between them. A number is in `foreground`, or in the color of its risk.
+1. **The item**, 20px high in a 28px bar, 11.8px type. For each account the provider's logo at 14px, from Herdr's program icons, then a letter for each limit in `muted` and its number in medium weight, with a `dim` dot between them. A number is in `foreground`, or in the color of its risk.
+   - As rings, 18px instead of the letters and numbers: each limit is a ring 1.75px wide that fills clockwise from the top, in the color its number has, over a track of 24% `foreground`. From the outside in: the weekly limit, the session, one model's. A limit that isn't there leaves its place empty, and a lone one is the outer ring.
 2. **The card**, 340px wide, over the item with its right edge on the item's. On `popover` with a 1px `border`, 8px corners and a shadow. For each account:
-   - A heading: the sign, the agent in semibold, the account's label in `muted`.
+   - A heading: the logo, the agent in semibold, the account's label in `muted`.
    - Each limit: its name at 12px and the percentage in semibold at the right, a round bar 5px high on `input`, and a 10.5px line in `muted`, "resets Sun 20:00", followed by "· runs out Sat 14:00" in the color of the risk. When it won't run out but gets close, "· about 90% by then".
    - The bar has the accent color of the Mac. With a risk it has the risk's color, from yellow to red.
-3. At the bottom "Updated 13:58", when all accounts were read at the same time.
+3. At the bottom of the card "Updated 13:58", when all accounts were read at the same time, and a switch, Numbers or Rings.
+4. **The chart**, a second card of the same width at the left of the first, their bottoms level. The limit it's about has a `hover` ground in the card. In a window too narrow for both it's above.
+   - Its name, and at the right "59% now".
+   - A plot of 276 by 118px from the last reset to the next, with lines at 0, 50 and 100%. The limit in the accent color, 2px, over a faint area. Each model's part of it as a thinner line in the model's color. A line at now, then the forecast, dashed, in the color of the risk, with the percentage it ends at.
+   - When it runs out before the reset: a red line there with its time in red below, and the rest hatched.
+   - Under the plot a strip 4px high with the stretches of work, and the days, hours or dates.
+   - The models in two columns, each with its part of the limit.
 
 ## How it behaves
 
 - Resting on the item for 0.2 s opens the card, and leaving both for 0.3 s closes it. A click keeps it open until the next one or a click elsewhere. **Agent usage** in the palette does the same.
+- Resting on a limit in the card for 0.2 s opens its chart, and it stays while the pointer goes to it. Another limit crossed on the way doesn't take over. On the chart a line follows the pointer, and the corner says "Tue 22:24 · 44%", "Fri 00:48 · about 77%" in the forecast, or on the strip "worked Tue 09:10–11:40 · 2h 30m". The models' parts are the ones at that time.
+- A right-click on the item changes between numbers and rings. So do the switch and the palette. It's remembered.
 - A reading that is stale is grey. One that is old also has its time, "as of Mon 13:58", and no forecast. No reading is a dash, never 0.
 - An account's error is in `blocked` over its limits, with the hint under it. In the item it's a `!`.
 - Without the program the item is "Usage !" and the card shows the command that installs it, and without the engine the one that starts it. A click copies the command.
@@ -23,26 +32,32 @@ An item in the bottom bar with the plan limits of your coding agents, `✳ S34 �
 
 ## Built from
 
-- `mods/agent-usage/item.js` is the item and its card, a plain class that any mod can hold. `lib.js` decides the words and colors and imports nothing, so Node can test it. `pointer.js` knows when the pointer has left. `main.js` makes the item a block of its own.
+- `mods/agent-usage/item.js` is the item and its card, a plain class that any mod can hold. `lib.js` decides the words and colors and imports nothing, so Node can test it. `draw.js` paints the rings and the chart. `pointer.js` knows when the pointer has left. `main.js` makes the item a block of its own.
 - `scripts/place.js` puts that block in a layout: in a row with the `status` block, or as a 28px bar at the end of the `work` column.
-- From `herdr`: `exec`, `layout`, `nextCommand`, `run`, `settings`, `theme`, `window`. From `gpui-base`: `Popup`. Commands: `layout.resize`.
+- From `herdr`: `exec`, `layout`, `nextCommand`, `run`, `settings`, `theme`, `window`. From `gpui-base`: `Popup`. From `gpui-kit`: `PathBuilder` and `window.paint_path`. `localStorage` for the look. Commands: `layout.resize`.
 - Programs, every 30 seconds: `agent-usage accounts --raw`, and for each account that is on `agent-usage status --json --account <id>` and `agent-usage limits --json --account <id>`.
 
 ## Watch out
 
-- A mod can't import from another mod's folder. A bar that wants the item needs its own copy of the three files.
+- A mod can't import from another mod's folder. A bar that wants the item needs its own copy of the four files.
 - A block in a row has a fixed width. Measure the item with `on_size_change`, find the block by its mod in `layout()`, since its id can be anything, and call `layout.resize`. Do it only when the width changes.
 - Herdr reports no leave when the pointer goes straight out of the window, which is what happens at a bar on its bottom edge. `pointer.js` works it out from the last step.
+- `limits --json` has all that the chart needs: `series`, `modelSeries`, `stretches` and `forecast.curve`. `history` is hundreds of kilobytes for each limit.
+- The first reading in `series` is from before the reset, so it can be 92%. Leave out what is outside the window.
+- The models' curves go on flat to the next reset. Cut them at the last reading. While the limit itself hasn't risen by 1% they are scaled to fill the chart and aren't percentages, so leave them out.
+- Herdr stops a frame that takes about 0.1 s, and every step of the pointer on the chart is a frame. Give a curve to `add_polygon` in one call, and keep the built paths until the next reading.
+- Numbers in path coordinates and line widths are window pixels: multiply them by `settings().zoom`. Percentages need nothing.
+- An arc can't end where it starts, so a full ring is two.
 - `accounts --json` is hundreds of kilobytes, with the whole activity. `--raw` is one line for each account. Find its columns by the names in the first line.
 - `theme()` has no light or dark flag. `settings().dark` has it. The risk colors are made for dark, so as text on light they are multiplied by 0.62.
 - The command can't tell that its engine died. A reading older than 90 minutes counts as old here.
 - `toLocaleDateString` ignores its options in Herdr. Name the weekdays yourself.
-- `herdr-app check` draws only the first frame, "loading", so `scripts/check.js` draws every state with made-up data.
+- `herdr-app check` draws only the first frame, "loading", so `scripts/check.js` draws every state with made-up data, one chart to a frame.
 - A screenshot of the window has the person's spaces and accounts in it. Make the preview from the made-up states.
 
 ## Done when
 
 - `mise run test` and `mise run check` pass.
 - The numbers are those of `agent-usage limits`.
-- In a layout with a status bar, and in a copy of `main`, which has none, the item is at the bottom right and its card opens over it without being cut off.
+- In a layout with a status bar, and in a copy of `main`, which has none, the item is at the bottom right and its card and a chart open over it without being cut off.
 - With `agent-usage` out of the way, it says how to install it.
