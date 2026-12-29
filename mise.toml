@@ -19,5 +19,15 @@ mkdir -p "$to" && cp mods/agent-usage/mod.json "$to/" && cp -R mods/agent-usage/
 '''
 
 [tasks.place]
-description = "Put the panel at the bottom of a layout's sidebar: mise run place <layout>"
+description = "Put the item in a layout's status bar: mise run place <layout>"
 run = "node scripts/place.js"
+
+[tasks.embed]
+description = "Copy the item into a bar mod of your own, which then draws it: mise run embed <mod>"
+depends = ["test", "check"]
+usage = 'arg "<mod>"'
+run = '''
+mod="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/${usage_mod?}"
+[ -f "$mod/main.js" ] || { echo "There is no mod at $mod" >&2; exit 1; }
+mkdir -p "$mod/agent-usage" && cp mods/agent-usage/item.js mods/agent-usage/lib.js mods/agent-usage/pointer.js "$mod/agent-usage/"
+'''

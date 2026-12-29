@@ -11,25 +11,21 @@ const fable = meter("F", "Weekly · Fable", 22, "resets Sun 20:00", { forecast: 
 const spent = { ...week, percent: 100, level: "critical", risk: { red: 1, green: 0.271, blue: 0.227 }, forecast: { caption: "spent at 11:20" } };
 const me = { id: "default", label: "dev@example.com" }, work = { id: "w", label: "someone.with.a.long.address@example.com" }, other = { id: "codex", label: "Codex" };
 const one = (status, limits, a = me) => accountView(a, status, limits, now);
-const show = (...accounts) => ({ accounts, problem: null });
+const show = (...accounts) => ({ accounts, problem: null, open: true });
 const several = show(one(claude, [session, week, fable]), one({ ...claude, error: { text: "Signed out", hint: "Run claude and sign in again" } }, [], work), one(codex, [meter("W", "Weekly", 41, "resets Fri 14:00")], other));
 
 export const states = {
-  loading: { accounts: null, problem: null },
+  loading: { accounts: null, problem: null, open: true },
+  closed: { ...several, open: false },
   one: show(one(claude, [session, week, fable])),
-  folded: { ...show(one(claude, [session, week, fable])), folded: true },
   several,
-  severalFolded: { ...several, folded: true },
+  near: show(one(claude, [meter("W", "Weekly · all models", 22, "resets Sun 20:00", { risk: { red: 1, green: 0.65, blue: 0.1 }, forecast: { projectedAtReset: 90 } }), fable])),
   spent: show(one(claude, [session, spent])),
   empty: show(one(claude, [meter("S", "Session (5h)", 0, null), meter("W", "Weekly · all models", null, null)])),
   old: show(one({ ...claude, fetchedAt: "2026-01-05T11:58:00Z" }, [session, week])),
-  stale: show(one({ ...claude, stale: true }, [session, week])),
   error: show(one({ ...claude, stale: true, error: { text: "Sign-in expired", hint: null } }, [session, week])),
   noLimits: show(one(claude, [])),
-  notInstalled: { accounts: null, problem: problemOf(null) },
-  noEngine: { accounts: null, problem: problemOf(13) },
-  failed: { accounts: null, problem: problemOf(19, "[agent-usage] unknown flag '--raw'\n") },
-  failedFolded: { accounts: null, problem: problemOf(13), folded: true },
-  rail: { ...show(one(claude, [session, week, fable])), width: 76 },
-  railProblem: { accounts: null, problem: problemOf(null), width: 76 },
+  notInstalled: { accounts: null, problem: problemOf(null), open: true },
+  noEngine: { accounts: null, problem: problemOf(13), open: true },
+  failed: { accounts: null, problem: problemOf(19, "[agent-usage] unknown flag '--raw'\n"), open: true },
 };

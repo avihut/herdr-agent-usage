@@ -1,17 +1,23 @@
-// Puts the panel at the bottom of a personal layout's sidebar: under its lists, above its last block (Settings).
+// Puts the item at the right end of a personal layout's status bar, or in a bar of its own at the bottom if it has none.
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { blockOf } from "../mods/agent-usage/lib.js";
+import { placeOf } from "../mods/agent-usage/lib.js";
 
 export function place(root) {
-  if (blockOf(root)) return "it's there already";
-  const find = (n) => (n.id === "sidebar" && n.type === "column" ? n : (n.children ?? []).map(find).find(Boolean));
-  const sidebar = find(root);
-  if (!sidebar?.children?.length) throw new Error('it has no column with the id "sidebar". Add the block by hand.');
-  const last = sidebar.children.at(-1), foot = last.type === "block" && last.size?.px !== undefined;
-  sidebar.children.splice(foot ? -1 : sidebar.children.length, 0, { id: "agent-usage", type: "block", content: { mod: "agent-usage" }, size: { px: 34 } });
+  if (placeOf(root)) return "it's there already";
+  const find = (test, n = root, parent = null) => (test(n) ? { n, parent } : (n.children ?? []).map((c) => find(test, c, n)).find(Boolean));
+  const item = { id: "agent-usage", type: "block", content: { mod: "agent-usage" } };
+  const status = find((n) => n.id === "status" && n.type === "block" && n.size?.px !== undefined);
+  if (status?.parent?.type === "column") {
+    const { size, ...block } = status.n, at = status.parent.children;
+    at[at.indexOf(status.n)] = { id: "status-row", type: "row", resizable: false, size, children: [{ ...block, size: { weight: 1 } }, { ...item, size: { px: 160 } }] };
+    return null;
+  }
+  const work = find((n) => n.id === "work" && n.type === "column")?.n;
+  if (!work?.children) throw new Error('it has no "status" block and no "work" column. Add the block by hand.');
+  work.children.push({ ...item, size: { px: 28 } });
   return null;
 }
 
