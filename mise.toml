@@ -1,0 +1,23 @@
+[tools]
+node = "24"
+
+[tasks.test]
+description = "Test what the panel decides"
+run = "node --test tests/*.test.js"
+
+[tasks.check]
+description = "Load the mod in Herdr and draw each of its states"
+run = "node scripts/check.js"
+
+[tasks.install]
+description = "Copy the mod into Herdr"
+depends = ["test", "check"]
+# mod.json first: Herdr docks a mod without one into the shown layout.
+run = '''
+to="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/agent-usage"
+mkdir -p "$to" && cp mods/agent-usage/mod.json "$to/" && cp -R mods/agent-usage/. "$to/"
+'''
+
+[tasks.place]
+description = "Put the panel at the bottom of a layout's sidebar: mise run place <layout>"
+run = "node scripts/place.js"

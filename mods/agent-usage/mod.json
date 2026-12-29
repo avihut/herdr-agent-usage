@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "title": "Agent usage",
+  "palette": [
+    { "title": "Fold or unfold agent usage", "command": "agent-usage.fold", "words": "limits session weekly claude codex plan quota" }
+  ]
+}
