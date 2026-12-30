@@ -6,7 +6,7 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, Popup } from "gpui-base";
 import { exec, settings, theme, window } from "herdr";
-import { Arrow, Chart, Models, Rings, saying, Shine } from "./draw.js";
+import { Arrow, Chart, curvesOf, Models, Rings, saying, Shine } from "./draw.js";
 import { accountView, accountsOf, color, glassOf, issuesOf, money, PERIODS, problemOf, ringsOf, textColor, tokens } from "./lib.js";
 import { pointerGone, pointerMoved, within } from "./pointer.js";
 
@@ -38,6 +38,7 @@ export class Usage {
     this.loading = true;
     cx.spawn(async (cx) => {
       try { await this.read(); } finally { this.loading = false; }
+      this.ready();
       cx.notify();
     });
   }
@@ -84,7 +85,15 @@ export class Usage {
   show(limit, cx) {
     this.shown = limit;
     this.at = this.boxes.chart = null;
+    this.ready();
     cx.notify();
+  }
+
+  // Builds the curves of the chart that shows, from a timer or after a reading. In a draw they could take so long that Herdr stops it,
+  // and then it shows an error in place of the whole bar.
+  ready() {
+    const [m] = (this.accounts ?? []).flatMap((a) => a.meters.filter((m) => `${a.id}/${m.id}` === this.shown));
+    if (m?.chart) curvesOf(m.chart, settings().zoom ?? 1);
   }
 
   // How the item looks in the bar: "numbers" or "rings". It's remembered.

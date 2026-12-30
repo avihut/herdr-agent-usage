@@ -20,7 +20,9 @@ import { Usage } from "./item.js";
 import { theme } from "./host.js";
 import { states } from "./states.js";
 export default class States extends View {
-  init(_props, cx) { this.all = ${JSON.stringify(names)}.map((name) => Object.assign(new Usage(cx), { look: "numbers" }, states[name], { name })); }
+  init(_props, cx) { this.all = ${JSON.stringify(names)}.map((name) => Object.assign(new Usage(cx), { look: "numbers" }, states[name], { name }));
+    for (const u of this.all) u.ready();
+  }
   render() {
     const t = theme();
     return h_flex().size_full().bg(t.chrome).items_start().flex_wrap().gap(14).p(14).children(this.all.map((u) => {

@@ -44,9 +44,9 @@ const PLOT = { width: 276, height: 118, axis: 36, strip: 4 };
 const across = (chart, ms) => 100 * (ms - chart.start) / (chart.end - chart.start), down = (p) => 100 - Math.min(100, p);
 
 // A chart's curves. Building them is most of the work and they stay the same until the next reading, so they are kept: the pointer
-// redraws the chart at every step.
+// redraws the chart at every step. The item asks for them ahead of the first draw, which Herdr stops when it takes long.
 const kept = new WeakMap();
-function curvesOf(chart, zoom) {
+export function curvesOf(chart, zoom) {
   if (kept.get(chart)?.zoom === zoom) return kept.get(chart);
   const x = (ms) => `${across(chart, ms)}%`, { line, models, forecast, runsOut } = chart;
   // The whole curve in one call: a call for each point takes many times as long.
