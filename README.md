@@ -10,6 +10,7 @@ The plan limits of your coding agents in [Herdr](https://herdr.dev)'s bottom bar
 - **Offers and saved resets**, for each account that has them: an offer like "Up to 2x usage" with its end, over the limits, and the limit resets you have saved, with what each one refills and until when, under them. A click on an offer shows the announcement.
 - **Tokens and what they would cost**, under each account's limits: today, 7 days and 30 days. Point at one for its models, with input, cached and output tokens and the estimated cost of each. The cost is an estimate at the API's list prices, not what your plan costs, and a model without a list price has a dash.
 - **Numbers or rings.** Right-click the item to change it, or use the switch in the card, or **Agent usage: numbers or rings** in the command palette. The outer ring is the weekly limit, then the session, and one model's limit in the middle. The fewer there are, the wider they get.
+- **Cards of tinted glass**, like macOS's own menu bar panels, in the colors of your Herdr theme, dark or light.
 - **The same colors as the menu bar.** A bar has your Mac's accent color while the forecast is fine, and goes from yellow to red as running out gets likelier.
 - **All the accounts you switched on** in Agent Usage: Claude Code, Codex and the others.
 - **Says when a number is old.** An old reading turns grey with the time it was taken, and an account that is signed out says so.

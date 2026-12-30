@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accountView, accountsOf, heightAt, issuesOf, money, placeOf, problemOf, readingAt, ringsOf, ringSizes, textColor, ticksOf, tokens, workAt } from "../mods/agent-usage/lib.js";
+import { accountView, accountsOf, glassOf, heightAt, issuesOf, mixed, money, placeOf, problemOf, readingAt, ringsOf, ringSizes, textColor, ticksOf, tokens, workAt } from "../mods/agent-usage/lib.js";
 import { place } from "../scripts/place.js";
 
 const now = Date.parse("2026-01-07T12:00:00Z"), account = { id: "default", label: "dev@example.com" };
@@ -198,4 +198,17 @@ test("an engine that stopped yesterday knows nothing about today", () => {
   const all = [[used("a", 1)], [used("a", 1)], [used("a", 1)]];
   assert.deepEqual(spend(all).map((p) => [p.id, p.grey]), [["today", false], ["7d", false], ["30d", false]]);
   assert.deepEqual(spend(all, "2026-01-06T09:00:00Z").map((p) => [p.id, p.grey]), [["7d", true], ["30d", true]]);
+});
+test("the glass takes the theme's colors, and text on it stays readable", () => {
+  assert.equal(mixed("#000000", "#ffffff", 0.5), "#808080");
+  assert.equal(mixed("red", "#ffffff", 0.5), "red");
+  const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  for (const [t, isLight] of [[{ popover: "#0f0f0f", foreground: "#ffffff", blocked: "#cc0000" }, false], [{ popover: "#ffffff", foreground: "#1c1c21", blocked: "#c93a3a" }, true]]) {
+    const g = glassOf(t, isLight), on = (hex) => contrast(mixed(g.popover, t.foreground, parseInt(hex.slice(7), 16) / 255), g.popover);
+    assert.ok(contrast(t.foreground, g.popover) > 12);
+    assert.ok(on(g.muted) > 4.5, `muted ${on(g.muted)}`);
+    assert.ok(on(g.dim) > 3, `dim ${on(g.dim)}`);
+    assert.ok(contrast(g.blocked, g.popover) > 3, `blocked ${contrast(g.blocked, g.popover)}`);
+  }
 });

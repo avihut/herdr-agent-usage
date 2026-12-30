@@ -6,11 +6,11 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, Popup } from "gpui-base";
 import { exec, settings, theme, window } from "herdr";
-import { Arrow, Chart, Models, Rings, saying } from "./draw.js";
-import { accountView, accountsOf, color, issuesOf, money, PERIODS, problemOf, ringsOf, textColor, tokens } from "./lib.js";
+import { Arrow, Chart, Models, Rings, saying, Shine } from "./draw.js";
+import { accountView, accountsOf, color, glassOf, issuesOf, money, PERIODS, problemOf, ringsOf, textColor, tokens } from "./lib.js";
 import { pointerGone, pointerMoved, within } from "./pointer.js";
 
-const EVERY = 30000, WIDTH = 340, GAP = 6, COUNTS = [46, 46, 46, 56], LOOK = "agent-usage.look";
+const EVERY = 30000, WIDTH = 340, GAP = 6, RADIUS = 16, COUNTS = [46, 46, 46, 56], LOOK = "agent-usage.look";
 // The logos Herdr has among its program icons, by Agent Usage's name for the provider. One of a single color takes the provider's, as an
 // image it has a faint square around it on light.
 const LOGOS = { claude: svg, codex: image, antigravity: image, gemini: svg };
@@ -26,6 +26,7 @@ export class Usage {
     this.at = null; // where the pointer is in the chart
     this.told = null; // the offer whose sentence shows, as "account/offer"
     this.boxes = {};
+    this.sizes = {}; // of the card and what is beside it, for the light on their edges
     this.counted = {}; // the last tokens of each account and period
     this.look = localStorage.getItem(LOOK) === "rings" ? "rings" : "numbers";
     this.load(cx);
@@ -159,7 +160,8 @@ export class Usage {
   }
 
   // The card, with what it's about at its left: a limit's chart, or a period's models. A window too narrow for both has that above.
-  cards(t) {
+  cards(theme) {
+    const t = glassOf(theme, !settings().dark);
     const all = (this.accounts ?? []).flatMap((a) => [...a.meters.map((m) => [`${a.id}/${m.id}`, () => this.chart(t, a, m)]), ...a.spend.map((p) => [`${a.id}/${p.id}`, () => this.models(t, p)])]);
     const [, beside] = all.find(([key]) => this.shown === key) ?? [];
     if (!beside) return this.card(t);
@@ -196,8 +198,11 @@ export class Usage {
   }
 
   panel(t, part) {
-    return v_flex().id(`agent-usage-${part}`).w(WIDTH).flex_none().mb(7).px(14).py(12).rounded(8).border(1).border_color(t.border).bg(t.popover).shadow_lg().text_size(12).text_color(t.foreground)
-      .on_mouse_move((e, cx) => this.over(part, e, cx));
+    const size = this.sizes[part];
+    return v_flex().id(`agent-usage-${part}`).relative().w(WIDTH).flex_none().mb(7).px(14).py(13).rounded(RADIUS).border(1).border_color(t.border).bg(t.popover).shadow_2xl().text_size(12).text_color(t.foreground)
+      .on_mouse_move((e, cx) => this.over(part, e, cx))
+      .on_size_change(({ width, height }, cx) => { this.sizes[part] = { width: width - 2, height: height - 2 }; cx.notify(); })
+      .children(size ? Shine(t, size, RADIUS, settings().zoom ?? 1) : []);
   }
 
   card(t) {
@@ -210,9 +215,9 @@ export class Usage {
   }
 
   looks(t) {
-    return h_flex().flex_none().p(2).gap(2).rounded(6).bg(t.hover).children(["numbers", "rings"].map((look) => {
+    return h_flex().flex_none().p(2).gap(2).rounded(12).bg(t.hover).children(["numbers", "rings"].map((look) => {
       const on = look === this.look;
-      return div().id(`agent-usage-${look}`).px(7).py(1).rounded(4).cursor_pointer().when(on, (el) => el.bg(t.input).text_color(t.foreground))
+      return div().id(`agent-usage-${look}`).px(8).py(1).rounded(10).cursor_pointer().when(on, (el) => el.bg(t.input).text_color(t.foreground))
         .when(!on, (el) => el.hover((s) => s.text_color(t.foreground))).on_click((_e, cx) => this.wear(look, cx)).child(look === "rings" ? "Rings" : "Numbers");
     }));
   }
@@ -227,7 +232,7 @@ export class Usage {
   // Something wrong at a provider, as its status page tells it. A click opens the page.
   issue(t, i, k) {
     const more = this.issues.length - 3, ink = i.old || !i.impact ? t.muted : textColor(i.impact, !settings().dark);
-    return div().id(`agent-usage-issue-${k}`).relative().mx(-6).pl(18).pr(6).py(4).rounded(5)
+    return div().id(`agent-usage-issue-${k}`).relative().mx(-6).pl(18).pr(6).py(4).rounded(8)
       .when(Boolean(i.url), (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).tooltip("Open the status page").on_click((_e, cx) => cx.open_url(i.url)))
       .child(div().absolute().left(6).top(6).bottom(6).w(3).rounded(2).bg(this.alarm(t, i)))
       .child(v_flex().w_full().gap(2)
@@ -254,7 +259,7 @@ export class Usage {
 
   // What the account used, and what that would cost. Resting on a line opens its models.
   spend(t, a) {
-    const row = (...texts) => h_flex().mx(-6).px(6).py(2).gap(8).rounded(5).children(texts.map((text, i) => (i ? div().flex_none().w(64).text_right() : div().flex_1().min_w(0)).child(text)));
+    const row = (...texts) => h_flex().mx(-6).px(6).py(2).gap(8).rounded(8).children(texts.map((text, i) => (i ? div().flex_none().w(64).text_right() : div().flex_1().min_w(0)).child(text)));
     return v_flex().mt(4)
       .child(row("On this computer", "tokens", "est. cost").text_size(10).text_color(t.dim))
       .children(a.spend.map((p) => {
@@ -266,7 +271,7 @@ export class Usage {
 
   // Something about an account that isn't a limit: what it is, and until when.
   line(t, name, value, { quiet, warn, more } = {}) {
-    return v_flex().mx(-6).px(6).py(4).gap(3).rounded(5)
+    return v_flex().mx(-6).px(6).py(4).gap(3).rounded(8)
       .child(h_flex().gap(8).items_center()
         .child(h_flex().flex_1().min_w(0).gap(4).items_center().child(div().min_w(0).truncate().text_color(quiet ? t.muted : t.foreground).child(name)).children(more ?? []))
         .when(Boolean(value), (el) => el.child(div().flex_none().text_size(10.5).text_color(warn ? t.working : t.muted).child(value))));
@@ -291,7 +296,7 @@ export class Usage {
   meter(t, a, m) {
     const fill = m.grey ? t.dim : m.risk ? color(m.risk) : m.level === "critical" ? t.blocked : m.level === "warning" ? t.working : color(a.fill);
     const lines = m.caption || m.forecast, limit = `${a.id}/${m.id}`;
-    return v_flex().id(`agent-usage-${limit}`).mx(-6).px(6).py(4).gap(4).rounded(5).when(this.shown === limit, (el) => el.bg(t.hover))
+    return v_flex().id(`agent-usage-${limit}`).mx(-6).px(6).py(4).gap(4).rounded(8).when(this.shown === limit, (el) => el.bg(t.hover))
       .on_mouse_move((e) => { this.row = { limit, box: e.bounds }; })
       .child(h_flex().gap(8).items_center()
         .child(div().flex_1().min_w(0).truncate().child(m.label))

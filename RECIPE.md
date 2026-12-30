@@ -9,7 +9,7 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
 1. **The item**, 20px high in a 28px bar, 11.8px type. For each account the provider's logo at 14px, from Herdr's program icons, then a letter for each limit in `muted` and its number in medium weight, with a `dim` dot between them. A number is in `foreground`, or in the color of its risk.
    - As rings, 18px instead of the letters and numbers: each limit is a ring that fills clockwise from the top, in the color its number has, over a track of 24% `foreground`. From the outside in: the weekly limit, the session, one model's. Three rings are 1.75px wide. A limit that isn't there leaves its room to the others, so two are 2.9px wide, and a lone one is the outer ring at 4px.
    - While something is wrong at the provider, a 7px dot at the top right of its logo, in the color of the worst: yellow for minor, orange for major, red for critical.
-2. **The card**, 340px wide, over the item with its right edge on the item's. On `popover` with a 1px `border`, 8px corners and a shadow. For each account:
+2. **The card**, 340px wide, over the item with its right edge on the item's. It's a pane of tinted glass, like macOS's own menu bar panels. For each account:
    - Before the first account, what is wrong at the providers now, the worst first and three at most. A rail 3px wide at the left in its color, "Claude: Slow answers from several models" in semibold, "Monitoring · minor · for 2h 06m" with the first word in the color, and the last message in `muted`, cut after 160 letters. Maintenance that has begun is there too, in grey.
    - A heading: the logo, the agent in semibold, the account's label in `muted`.
    - Each limit: its name at 12px and the percentage in semibold at the right, a round bar 5px high on `input`, and a 10.5px line in `muted`, "resets Sun 20:00", followed by "· runs out Sat 14:00" in the color of the risk. When it won't run out but gets close, "· about 90% by then".
@@ -18,6 +18,7 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
    - Over the limits the provider's offers that run now, "Up to 2x usage" at 12px with a small arrow and "ends Jan 4, 13:00" in `muted` at the right. Open, it has the announcement under it: its headline in semibold, its text in quotes in `muted`, and whose words they are in `dim`.
    - Under the limits the resets the account has saved, "2 saved Fable resets" and "until Feb 14, 10:30" in the same way, with what they refill in `muted` below.
    - Last the tokens and their cost, a table with 10px `dim` heads, "On this computer", "tokens" and "est. cost", and a line each for "Today", "7 days" and "30 days": "37.3M" and "$25.21" in semibold, right-aligned in columns of 64px.
+   - **The glass**: `popover` with 13% of `foreground` in it (3% on light), 97% dense, 16px corners and the deepest shadow. A sheen of 7% white on the upper half that fades down, and a 1px edge of light, 45% white at the top and 22% at the bottom, that fades towards the middle of the sides, over a 1px line of 14% `foreground`. What lies on it is `foreground` thinned out: 68% for `muted` text, 50% for `dim`, 17% for the ground of a bar, 9% under a line that is open. Those have 8px corners, so that they run along the pane's, and the switch is a capsule.
 3. At the bottom of the card "Updated 13:58", when all accounts were read at the same time, and a switch, Numbers or Rings.
 4. **The chart**, a second card of the same width at the left of the first, their bottoms level. The limit it's about has a `hover` ground in the card. In a window too narrow for both it's above.
    - Its name, and at the right "59% now".
@@ -58,6 +59,8 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
 - The first reading in `series` is from before the reset, so it can be 92%. Leave out what is outside the window.
 - The models' curves go on flat to the next reset. Cut them at the last reading. While the limit itself hasn't risen by 1% they are scaled to fill the chart and aren't percentages, so leave them out.
 - Herdr stops a frame that takes about 0.1 s, and every step of the pointer on the chart is a frame. Give a curve to `add_polygon` in one call, and keep the built paths until the next reading.
+- A mod can't blur what is behind it in the window. `window_blur` in a layout is about the desktop behind the whole window. So the glass is dense: at 95% a terminal's letters still show through it, sharp.
+- An element's `bg` takes no gradient. The sheen and the edge are paths with a `Background.linear_gradient` of two colors, each half of the edge with its own. A path can't say "16px from the right", so they need the pane's size from `on_size_change`, and the first frame goes without them.
 - Numbers in path coordinates and line widths are window pixels: multiply them by `settings().zoom`. Percentages need nothing.
 - An arc can't end where it starts, so a full ring is two.
 - `toLocaleString` ignores its options in Herdr: 25.208 with two digits stays "25.208". Node does it right, so only a look shows it.
