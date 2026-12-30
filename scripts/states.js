@@ -84,6 +84,7 @@ export const states = {
   resetsCantCheck: show(one({ ...claude, savedResets: cant }, [week]), one({ ...claude, savedResets: { ...cant, groups: [reset] } }, [week], work)),
   resetsNoList: show(one({ ...claude, savedResets: { ...cant, problem: { cause: "notListed", caption: "no list", detail: "Anthropic gives this account no list of saved resets." } } }, [week]), one({ ...claude, savedResets: { state: "off", offBecause: "notShown", offCaption: "not asked yet: read the notice first" } }, [week], work)),
   rings: { ...several, look: "rings" },
+  ringsOne: { ...show(one(claude, [week])), look: "rings", open: false },
   ringsNoSession: { ...show(one(claude, [week, { ...fable, percent: 0 }])), look: "rings", open: false },
   ringsSpent: { ...show(one(claude, [session, spent, { ...fable, percent: 100, level: "critical" }])), look: "rings", open: false },
   ringsOld: { ...show(one({ ...claude, stale: true }, [session, week, fable])), look: "rings", open: false },

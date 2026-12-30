@@ -8,7 +8,7 @@ The plan limits of your coding agents in [Herdr](https://herdr.dev)'s bottom bar
 - **Point at a limit in the card** for its chart: how it filled since the last reset, which models filled it, when you worked, and the forecast up to the next reset. Point at the chart for the time and the percentage there.
 - **What is wrong at the provider right now**, from its status page: a colored dot on its logo in the bar, and in the card what it is, how bad, for how long, and the last thing they said. A click opens the page.
 - **Offers and saved resets**, for each account that has them: an offer like "Up to 2x usage" with its end, over the limits, and the limit resets you have saved, with what each one refills and until when, under them. A click on an offer shows the announcement.
-- **Numbers or rings.** Right-click the item to change it, or use the switch in the card, or **Agent usage: numbers or rings** in the command palette. The outer ring is the weekly limit, then the session, and one model's limit in the middle.
+- **Numbers or rings.** Right-click the item to change it, or use the switch in the card, or **Agent usage: numbers or rings** in the command palette. The outer ring is the weekly limit, then the session, and one model's limit in the middle. The fewer there are, the wider they get.
 - **The same colors as the menu bar.** A bar has your Mac's accent color while the forecast is fine, and goes from yellow to red as running out gets likelier.
 - **All the accounts you switched on** in Agent Usage: Claude Code, Codex and the others.
 - **Says when a number is old.** An old reading turns grey with the time it was taken, and an account that is signed out says so.

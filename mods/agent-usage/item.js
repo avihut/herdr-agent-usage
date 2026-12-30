@@ -126,7 +126,7 @@ export class Usage {
       .child(div().relative().flex_none().child(this.logo(a, 14))
         .when(Boolean(issue), (el) => el.child(div().absolute().top(-2).right(-3).size(7).rounded(4).border(1).border_color(t.chrome).bg(this.alarm(t, issue)))))
       .when(Boolean(a.error), (el) => el.child(div().text_color(t.blocked).child("!")))
-      .children(rings.some(Boolean) ? [Rings(rings.map((m) => m && { part: m.percent / 100, ink: this.ink(t, m) }), t.foreground, settings().zoom ?? 1)]
+      .children(rings.length ? [Rings(rings.map((m) => ({ part: m.percent / 100, ink: this.ink(t, m) })), t.foreground, settings().zoom ?? 1)]
         : a.meters.map((m, i) => h_flex().items_center()
         .when(i > 0, (el) => el.child(div().mr(4).text_color(t.dim).child("·")))
         .child(m.tag)

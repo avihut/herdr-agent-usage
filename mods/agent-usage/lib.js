@@ -170,12 +170,21 @@ export function ticksOf(start, end) {
   return out;
 }
 
-// The limits as rings, from the outside in: the one on everything, the session's, and one model's. Each has its own place, so a
-// limit that isn't there leaves its place empty. A lone limit is the outer ring.
+// The limits as rings, from the outside in: the one on everything, the session's, and one model's. A limit that isn't there, or has
+// no reading, leaves its room to the others.
 export function ringsOf(meters) {
   const known = meters.filter((m) => m.percent !== null);
   if (meters.length === 1) return known;
-  return [1, 0, 2].map((rank) => known.filter((m) => m.rank === rank).sort((a, b) => b.percent - a.percent)[0] ?? null);
+  return [1, 0, 2].flatMap((rank) => known.filter((m) => m.rank === rank).sort((a, b) => b.percent - a.percent).slice(0, 1));
+}
+
+// How wide `count` rings are and how far out each one runs, in an 18px square. They share the room between its edge and a small
+// hole, so the fewer there are the wider they get, up to a lone one that would look like a disc.
+export const RING_SIZE = 18;
+export function ringSizes(count) {
+  const edge = 8.975, hole = 2.225, gap = count > 2 ? 0.75 : 1;
+  const width = Math.min(4, (edge - hole - gap * (count - 1)) / count);
+  return { width, radii: Array.from({ length: count }, (_, i) => edge - width / 2 - i * (width + gap)) };
 }
 
 // Why there is nothing to show, and the command that helps. `code` is the exit code, null when the program didn't start.

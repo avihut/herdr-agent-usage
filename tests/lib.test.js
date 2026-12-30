@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accountView, accountsOf, heightAt, issuesOf, placeOf, problemOf, readingAt, ringsOf, textColor, ticksOf, workAt } from "../mods/agent-usage/lib.js";
+import { accountView, accountsOf, heightAt, issuesOf, placeOf, problemOf, readingAt, ringsOf, ringSizes, textColor, ticksOf, workAt } from "../mods/agent-usage/lib.js";
 import { place } from "../scripts/place.js";
 
 const now = Date.parse("2026-01-07T12:00:00Z"), account = { id: "default", label: "dev@example.com" };
@@ -22,13 +22,26 @@ test("no reading isn't zero", () => {
   const m = meter({ ...week, percent: undefined, forecast: null });
   assert.equal(m.percent, null);
 });
-test("each limit has its own ring, whatever else is there", () => {
+test("the rings keep their order, whichever limits are there", () => {
   const [s, w, f] = [0, 1, 2].map((rank) => ({ rank, percent: 10 * rank }));
   assert.deepEqual(ringsOf([s, w, f]), [w, s, f]);
-  assert.deepEqual(ringsOf([w, f]), [w, null, f]);
-  assert.deepEqual(ringsOf([{ ...s, percent: null }, w]), [w, null, null]);
-  assert.deepEqual(ringsOf([s]), [s]);
-  assert.deepEqual(ringsOf([]), [null, null, null]);
+  assert.deepEqual(ringsOf([f, w]), [w, f]);
+  assert.deepEqual(ringsOf([{ ...s, percent: null }, w]), [w]);
+  assert.deepEqual(ringsOf([{ rank: 3, percent: 5 }]), [{ rank: 3, percent: 5 }]);
+  assert.deepEqual(ringsOf([]), []);
+});
+test("fewer rings are wider, and they never touch or leave their square", () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is ${b}`), three = ringSizes(3);
+  near(three.width, 1.75);
+  three.radii.forEach((r, i) => near(r, [8.1, 5.6, 3.1][i]));
+  const widths = [1, 2, 3].map((n) => {
+    const { width, radii } = ringSizes(n);
+    assert.equal(radii.length, n);
+    assert.ok(radii[0] + width / 2 <= 9 && radii.at(-1) - width / 2 >= 2);
+    radii.slice(1).forEach((r, i) => assert.ok(radii[i] - r - width >= 0.75 - 1e-9));
+    return width;
+  });
+  assert.ok(widths[0] > widths[1] && widths[1] > widths[2]);
 });
 // As `limits --json` answers early in a week: the first reading is the last week's, and a model's curve goes on to the reset.
 const at = (h) => new Date(Date.parse("2026-01-04T18:00:00Z") + h * 3600000).toISOString();

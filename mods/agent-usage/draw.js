@@ -1,14 +1,11 @@
 // What the item paints itself: numbers in path coordinates are the window's own pixels, so they are multiplied by the zoom.
 import { Background, div, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { heightAt, readingAt, ticksOf, timeIn, workAt } from "./lib.js";
+import { heightAt, readingAt, RING_SIZE, ringSizes, ticksOf, timeIn, workAt } from "./lib.js";
 
-const RINGS = { size: 18, width: 1.75, radii: [8.1, 5.6, 3.1] };
-
-// One ring for each of `parts` ({ part, ink }, or null for none), from the outside in. They fill clockwise from the top.
+// One ring for each of `parts` ({ part, ink }), from the outside in. They fill clockwise from the top.
 export function Rings(parts, ground, zoom) {
-  const track = Background.solid(ground).opacity(0.24);
-  const { size, width, radii } = RINGS;
+  const track = Background.solid(ground).opacity(0.24), size = RING_SIZE, { width, radii } = ringSizes(parts.length);
   const at = (r, turn) => [size / 2 + r * Math.sin(2 * Math.PI * turn), size / 2 - r * Math.cos(2 * Math.PI * turn)].map((v) => v * zoom);
   const arc = (r, part, ink) => {
     let path = PathBuilder.stroke(width * zoom).move_to(...at(r, 0));
@@ -16,8 +13,8 @@ export function Rings(parts, ground, zoom) {
     for (const turn of part > 0.5 ? [0.5, part] : [part]) path = path.arc_to(r * zoom, r * zoom, 0, false, true, ...at(r, turn));
     return window.paint_path(path.build(), ink).absolute().inset_0();
   };
-  return div().relative().size(size).flex_none().children(parts.flatMap((p, i) => !p ? []
-    : [arc(radii[i], 1, track), ...(p.part > 0 ? [arc(radii[i], Math.min(1, Math.max(0.03, p.part)), p.ink)] : [])]));
+  return div().relative().size(size).flex_none().children(parts.flatMap((p, i) => [
+    arc(radii[i], 1, track), ...(p.part > 0 ? [arc(radii[i], Math.min(1, Math.max(0.03, p.part)), p.ink)] : [])]));
 }
 
 // The arrow of something that opens: to the right, or down while it's open.
