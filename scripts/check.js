@@ -6,7 +6,9 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { stage } from "./stage.js";
 
-const check = (folder, what) => new Promise((done) => execFile("herdr-app", ["check", folder], (error, stdout, stderr) => {
+// `alone` checks what is in the folder one by one, for a frame of several that Herdr stopped because the computer is busy.
+const check = (folder, what, alone) => new Promise((done) => execFile("herdr-app", ["check", folder], (error, stdout, stderr) => {
+  if (error && alone && /^interrupted$/m.test(stdout + stderr)) return done(alone());
   if (error) { console.error(`${what}: ${(stderr || stdout || error.message).trim()}`); process.exitCode = 1; } else console.log(`${what}: ok`);
   done();
 }));
@@ -20,11 +22,10 @@ try {
   const groups = names.filter((n) => states[n].shown).map((n) => [n]), rest = names.filter((n) => !states[n].shown);
   while (rest.length) groups.push(rest.splice(0, 5));
   for (const theme of ["dark", "light"]) for (const [i, some] of groups.entries()) {
-    // On light only the colors differ, which two of the charts show.
-    if (theme === "light" && states[some[0]].shown && !["chart", "chartOld"].includes(some[0])) continue;
-    const to = join(temp, `${theme}-${i}`);
-    stage(to, some, { light: theme === "light" });
-    runs.push([to, `${theme}: ${some.join(", ")}`]);
+    // On light only the colors differ, which a few of them show.
+    if (theme === "light" && states[some[0]].shown && !["chart", "chartOld", "spendToday"].includes(some[0])) continue;
+    const run = (to, some, alone) => { stage(to, some, { light: theme === "light" }); return [to, `${theme}: ${some.join(", ")}`, alone]; }, to = join(temp, `${theme}-${i}`);
+    runs.push(run(to, some, some.length > 1 && (async () => { for (const n of some) await check(...run(`${to}-${n}`, [n])); })));
   }
   // Two at a time: more hold each other up.
   await Promise.all([1, 2].map(async () => { while (runs.length) await check(...runs.shift()); }));

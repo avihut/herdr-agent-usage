@@ -1,6 +1,6 @@
 # Agent usage
 
-An item in the bottom bar with the plan limits of your coding agents, `S34 · W59 · F22` beside the provider's logo or the same as rings, a card that says when each one resets and when it will run out, and a chart of each. It repeats the menu bar item of [Agent Usage](https://github.com/avihut/agent-usage) and gets its numbers from that program's command.
+An item in the bottom bar with the plan limits of your coding agents, `S34 · W59 · F22` beside the provider's logo or the same as rings, a card that says when each one resets and when it will run out, and a chart of each. The card also has the tokens each account used and what they would cost. It repeats the menu bar item of [Agent Usage](https://github.com/avihut/agent-usage) and gets its numbers from that program's command.
 
 ![Agent usage](preview.png)
 
@@ -17,6 +17,7 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
    - The bar has the accent color of the Mac. With a risk it has the risk's color, from yellow to red.
    - Over the limits the provider's offers that run now, "Up to 2x usage" at 12px with a small arrow and "ends Jan 4, 13:00" in `muted` at the right. Open, it has the announcement under it: its headline in semibold, its text in quotes in `muted`, and whose words they are in `dim`.
    - Under the limits the resets the account has saved, "2 saved Fable resets" and "until Feb 14, 10:30" in the same way, with what they refill in `muted` below.
+   - Last the tokens and their cost, a table with 10px `dim` heads, "On this computer", "tokens" and "est. cost", and a line each for "Today", "7 days" and "30 days": "37.3M" and "$25.21" in semibold, right-aligned in columns of 64px.
 3. At the bottom of the card "Updated 13:58", when all accounts were read at the same time, and a switch, Numbers or Rings.
 4. **The chart**, a second card of the same width at the left of the first, their bottoms level. The limit it's about has a `hover` ground in the card. In a window too narrow for both it's above.
    - Its name, and at the right "59% now".
@@ -24,16 +25,19 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
    - When it runs out before the reset: a red line there with its time in red below, and the rest hatched.
    - Under the plot a strip 4px high with the stretches of work, and the days, hours or dates.
    - The models in two columns, each with its part of the limit.
+5. **A period's models**, a card in the chart's place. The period and at the right "37.3M tokens", then "≈ $25.21" at 18px in the middle over "at API list prices", and a table: the model with a dot in its color, input, cached, output and est. cost, 10.5px. Input is what was processed anew, cache writes included. Below, in `dim`, that this isn't what a plan costs.
 
 ## How it behaves
 
 - Resting on the item for 0.2 s opens the card, and leaving both for 0.3 s closes it. A click keeps it open until the next one or a click elsewhere. **Agent usage** in the palette does the same.
-- Resting on a limit in the card for 0.2 s opens its chart, and it stays while the pointer goes to it. Another limit crossed on the way doesn't take over. On the chart a line follows the pointer, and the corner says "Tue 22:24 · 44%", "Fri 00:48 · about 77%" in the forecast, or on the strip "worked Tue 09:10–11:40 · 2h 30m". The models' parts are the ones at that time.
+- Resting on a limit in the card for 0.2 s opens its chart, and it stays while the pointer goes to it. Another limit crossed on the way doesn't take over. A line of the tokens opens its models in the same way. On the chart a line follows the pointer, and the corner says "Tue 22:24 · 44%", "Fri 00:48 · about 77%" in the forecast, or on the strip "worked Tue 09:10–11:40 · 2h 30m". The models' parts are the ones at that time.
 - A right-click on the item changes between numbers and rings. So do the switch and the palette. It's remembered.
 - A click on something that is wrong opens its page. Only a status page read in the last half hour keeps its color. After that it's grey with "as of 11:10". Something without an impact, and maintenance, puts no dot in the bar. When everything is fine, nothing is said.
 - A click on an offer shows its announcement, and the next one hides it. An offer and a reset go at the first reading after their end, also when the program itself hasn't noticed it.
 - Saved resets that can't be listed say why: "Saved resets" in `muted` with "next check 20:55", or since when they can't be checked in `working` and "You may have one waiting." below. No line at all means that there are none, or that a person turned the question off.
 - A reading that is stale is grey. One that is old also has its time, "as of Mon 13:58", and no forecast. No reading is a dash, never 0.
+- "at API list prices" is followed by "· 1 unpriced" when a model has no list price. Its cost is a dash, and so is the total when no model has one. A day without tokens is 0 and $0.00. An account that has counted none in 30 days has no table. When the engine has stopped the lines are grey, and Today goes when its last count is from another day.
+- Tokens that can't be read never hide the limits: the last ones stay.
 - An account's error is in `blocked` over its limits, with the hint under it. In the item it's a `!`.
 - Without the program the item is "Usage !" and the card shows the command that installs it, and without the engine the one that starts it. A click copies the command.
 - The agents' statuses play no part. Nothing moves but the notch, a little at each reading.
@@ -43,7 +47,7 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
 - `mods/agent-usage/item.js` is the item and its card, a plain class that any mod can hold. `lib.js` decides the words and colors and imports nothing, so Node can test it. `draw.js` paints the rings and the chart. `pointer.js` knows when the pointer has left. `main.js` makes the item a block of its own.
 - `scripts/place.js` puts that block in a layout: in a row with the `status` block, or as a 28px bar at the end of the `work` column.
 - From `herdr`: `exec`, `layout`, `nextCommand`, `run`, `settings`, `theme`, `window`. From `gpui-base`: `Popup`. From `gpui-kit`: `PathBuilder` and `window.paint_path`. `localStorage` for the look. Commands: `layout.resize`.
-- Programs, every 30 seconds: `agent-usage accounts --raw`, `agent-usage harnesses --json`, and for each account that is on `agent-usage status --json --account <id>` and `agent-usage limits --json --account <id>`.
+- Programs, every 30 seconds: `agent-usage accounts --raw`, `agent-usage harnesses --json`, and for each account that is on `agent-usage status --json --account <id>` and `agent-usage limits --json --account <id>`, and `agent-usage models --json --account <id>` without a range, with `--range 7d` and with `--range 30d`.
 
 ## Watch out
 
@@ -56,6 +60,8 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
 - Herdr stops a frame that takes about 0.1 s, and every step of the pointer on the chart is a frame. Give a curve to `add_polygon` in one call, and keep the built paths until the next reading.
 - Numbers in path coordinates and line widths are window pixels: multiply them by `settings().zoom`. Percentages need nothing.
 - An arc can't end where it starts, so a full ring is two.
+- `toLocaleString` ignores its options in Herdr: 25.208 with two digits stays "25.208". Node does it right, so only a look shows it.
+- `agent-usage models` without a range is today. With a range it stops with code 20 when nothing was counted in it, which is an answer and not an error. Add the total up from the models, since `activity` can be a moment newer.
 - `agent-usage health` is only about the agent that has the focus in Agent Usage, whatever `--provider` says. `harnesses --json` has the `serviceStatus` of all of them. One without it has no status page, which isn't the same as being fine.
 - A flex row that centers its children gives an empty one no height. Place a rail with `absolute()`.
 - Offers and saved resets are in `status --json`, as `promotions` and `savedResets`. "None" is only `known` without groups and with an answer from the last day. Don't show the other states as nothing.

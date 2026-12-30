@@ -4,11 +4,12 @@ import { registerHooks } from "node:module";
 import { test } from "node:test";
 
 const stub = "data:text/javascript," + encodeURIComponent(`export const div = 0, image = 0, svg = 0, h_flex = 0, v_flex = 0, Popup = 0, PathBuilder = 0, Background = 0, theme = 0, settings = 0;
-export const exec = () => new Promise(() => {}), window = () => ({ visible: true });`);
+export const exec = (_program, args) => globalThis.answer(args), window = () => ({ visible: true });`);
 registerHooks({ resolve: (name, context, next) => (["gpui-kit", "gpui-base", "herdr"].includes(name) ? { url: stub, shortCircuit: true } : next(name, context)) });
 const saved = new Map();
 globalThis.localStorage = { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) };
 let pointer = { x: 500, y: 500 };
+globalThis.answer = () => new Promise(() => {});
 globalThis.window = { mouse_position: () => pointer, viewport_size: () => ({ width: 1000, height: 1000 }) };
 const { Usage } = await import("../mods/agent-usage/item.js");
 
@@ -68,4 +69,21 @@ test("numbers or rings, remembered", () => {
   assert.equal(stage().usage.look, "rings");
   usage.flip(cx);
   assert.equal(stage().usage.look, "numbers");
+});
+test("tokens that can't be read leave the limits alone, and the last ones stay", async () => {
+  const { usage } = stage(), say = (stdout, code = 0) => ({ code, stdout, stderr: "" });
+  let models = () => say("unknown flag", 19);
+  globalThis.answer = async (args) => ({
+    accounts: () => say("id\tstate\tlabel\none\tactive\tA\n"), harnesses: () => say("[]"), status: () => say('{"agentName":"Claude Code","providerID":"claude"}'),
+    limits: () => say('[{"id":"W","rank":1,"tag":"W","label":"Weekly","percent":40}]'), models: () => models(args),
+  })[args[0]]();
+  const read = async () => { await usage.read(); assert.equal(usage.problem, null); assert.equal(usage.accounts[0].meters[0].percent, 40); return usage.accounts[0].spend.map((p) => [p.id, p.tokens]); };
+  assert.deepEqual(await read(), []);
+  models = () => { throw new Error("timed out"); };
+  assert.deepEqual(await read(), []);
+  models = (args) => (args.includes("7d") ? say('[{"id":"m","tally":{"output":5}}]') : say("", 20));
+  assert.deepEqual(await read(), [["today", 0], ["7d", 5], ["30d", 0]]);
+  models = () => say("not json");
+  assert.deepEqual(await read(), [["today", 0], ["7d", 5], ["30d", 0]]);
+  globalThis.answer = () => new Promise(() => {});
 });

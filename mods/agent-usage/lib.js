@@ -17,9 +17,9 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONTHS = ["Jan",
 const clock = (ms) => { const d = new Date(ms); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
 const stamp = (ms, now) => (new Date(ms).toDateString() === new Date(now).toDateString() ? clock(ms) : `${DAYS[new Date(ms).getDay()]} ${clock(ms)}`);
 
-// One account ready to draw, from its `status --json` and `limits --json`. The words and the colors of a risk are the engine's
-// own, so that the item says what the menu bar says.
-export function accountView(account, status, limits, now) {
+// One account ready to draw, from its `status --json` and `limits --json`, and what `models --json` counted in each of PERIODS. The
+// words and the colors of a risk are the engine's own, so that the item says what the menu bar says.
+export function accountView(account, status, limits, now, counted = []) {
   const read = Date.parse(status.fetchedAt ?? ""), stopped = read > 0 && now - read > OLD;
   const old = status.asOfCaption ?? (stopped ? `as of ${stamp(read, now)}` : null);
   const error = status.error ? { text: status.error.text, hint: status.error.hint ?? null } : null;
@@ -27,6 +27,7 @@ export function accountView(account, status, limits, now) {
     id: account.id, label: account.label, agent: status.agentName, provider: status.providerID, glyph: status.glyph, accent: status.accent, fill: status.systemAccent ?? status.accent,
     offers: offersOf(status.promotions, now), resets: resetsOf(status.savedResets, now),
     updated: read > 0 ? stamp(read, now) : null, error, meters: (limits ?? []).map((m) => meterView(m, old, status.stale, now)),
+    spend: spendOf(counted, Date.parse(status.generatedAt ?? ""), now),
   };
 }
 
@@ -91,6 +92,37 @@ function resetsOf(saved, now) {
   if (saved.state !== "known") return [];
   if (!groups.length) return Math.abs(now - Date.parse(saved.checkedAt ?? "")) < DAY ? [] : line("not checked yet");
   return groups.map((g) => ({ name: g.caption, value: g.endsCaption ?? null, detail: [g.detail, sentence(saved.asOfCaption)].filter(Boolean).join(" ") || null, unsure: false, warn: false }));
+}
+
+// A number of tokens and an amount, written as Agent Usage writes them.
+export function tokens(n) {
+  const [by, unit] = n < 1e3 ? [1, ""] : n < 1e6 ? [1e3, "K"] : n < 1e9 ? [1e6, "M"] : [1e9, "B"], v = n / by;
+  return `${unit ? v.toFixed(v >= 100 ? 0 : 1).replace(/\.0$/, "") : n}${unit}`;
+}
+export function money(n) {
+  if (n === null) return "—";
+  if (n > 0 && n < 0.01) return "<$0.01";
+  // By hand, since `toLocaleString` ignores the number of digits in Herdr.
+  return `$${n >= 100 ? n.toFixed(0).replace(/\B(?=(\d{3})+$)/g, ",") : n.toFixed(2)}`;
+}
+
+// What an account used in tokens on this computer, and what that would cost at the API's list prices, by period and model. A period
+// that couldn't be read (null) is left out, and an account that never counted a token has none. A model without a list price has no
+// cost, which isn't zero. `written` is when the engine last counted: its today is over when that was yesterday.
+export const PERIODS = [{ id: "today", name: "Today", range: [] }, { id: "7d", name: "7 days", range: ["--range", "7d"] }, { id: "30d", name: "30 days", range: ["--range", "30d"] }];
+function spendOf(counted, written, now) {
+  const sum = (list) => list.reduce((a, b) => a + b, 0);
+  const periods = PERIODS.map(({ id, name }, i) => counted[i] && {
+    id, name, models: counted[i].map((m) => {
+      const { input = 0, cacheCreation = 0, cacheRead = 0, output = 0 } = m.tally ?? {};
+      return { name: m.displayName ?? m.id, color: m.color, fresh: input + cacheCreation, cached: cacheRead, output, cost: m.cost ?? null };
+    }),
+  }).filter(Boolean).map((p) => {
+    const costs = p.models.map((m) => m.cost).filter((c) => c !== null);
+    return { ...p, grey: now - written > OLD, tokens: sum(p.models.flatMap((m) => [m.fresh, m.cached, m.output])), cost: costs.length || !p.models.length ? sum(costs) : null, unpriced: p.models.length - costs.length };
+  });
+  if (!periods.some((p) => p.tokens)) return [];
+  return periods.filter((p) => p.id !== "today" || !(written > 0) || new Date(written).toDateString() === new Date(now).toDateString());
 }
 const pointsOf = (list) => (list ?? []).map((p) => [Date.parse(p.t), p.percent]);
 

@@ -33,9 +33,17 @@ const week = meter("W", "Weekly · all models", 59, "resets Sun 20:00", { ...WEE
 const fable = meter("F", "Weekly · Fable", 22, "resets Sun 20:00", { ...WEEKLY, forecast: { projectedAtReset: 40 } });
 const spent = { ...week, percent: 100, level: "critical", risk: { red: 1, green: 0.271, blue: 0.227 }, forecast: { caption: "spent at 11:20" } };
 const me = { id: "default", label: "dev@example.com" }, work = { id: "w", label: "someone.with.a.long.address@example.com" }, other = { id: "codex", label: "Codex" };
-const one = (status, limits, a = me) => accountView(a, status, limits, now);
+// Tokens as `models --json` counts them, in millions, for today, 7 days and 30 days. The last of each is the price, or none.
+const model = (displayName, input, cached, output, cost) => ({ id: displayName, displayName, color: MODELS[displayName], cost, tally: { input: 0, cacheCreation: input * 1e6, cacheRead: cached * 1e6, output: output * 1e6 } });
+const counted = [
+  [model("Opus 5.6", 1.2, 24, 0.3, 21), model("Sonnet 5.6", 0.5, 11, 0.16, 4.2), model("Haiku 5.5", 0.02, 0.1, 0.004, 0.008)],
+  [model("Opus 5.6", 7.4, 160, 2.1, 146), model("Sonnet 5.6", 3.1, 72, 1.2, 38.5), model("Fable 5.2", 1.6, 33, 0.5, 64), model("Haiku 5.5", 0.2, 1.4, 0.03, 0.12)],
+  [model("Opus 5.6", 46, 1610, 17.8, 1540), model("Sonnet 5.6", 12, 240, 4.1, 131), model("Fable 5.2", 5.2, 120, 1.7, 225), model("Haiku 5.5", 0.9, 5, 0.12, 0.5)],
+];
+const strange = [[], [model("A model with quite a long name", 0.4, 9, 0.1), model("Haiku 5.5", 0.2, 1.4, 0.03, 0.12)], [model("A model with quite a long name", 2100, 45000, 310)]];
+const one = (status, limits, a = me, used = []) => accountView(a, { generatedAt: at, ...status }, limits, now, used);
 const show = (...accounts) => ({ accounts, problem: null, open: true });
-const several = show(one(claude, [session, week, fable]), one({ ...claude, error: { text: "Signed out", hint: "Run claude and sign in again" } }, [], work), one(codex, [meter("W", "Weekly", 41, "resets Fri 14:00", ends(168, 48))], other));
+const several = show(one(claude, [session, week, fable], me, counted), one({ ...claude, error: { text: "Signed out", hint: "Run claude and sign in again" } }, [], work), one(codex, [meter("W", "Weekly", 41, "resets Fri 14:00", ends(168, 48))], other));
 
 // An offer with the sentence it was announced with, and saved resets in each way the command answers.
 const offer = { label: "Up to 2x", caption: "Up to 2x usage", startsAt: "2025-12-30T00:00:00Z", endsAt: iso(now + 108 * HOUR), endsCaption: "ends Jan 12, 02:00", words: { headline: "Twice the usage", text: "For the new year, your limits are up to twice as high until January 11. This is a made-up announcement that is long enough to take a few lines in the card.", source: "The provider's words, from its program" } };
@@ -51,7 +59,7 @@ const sessionDrawn = chartOf(session, { hours: 5, left: 2.82, share: { "Opus 5.6
 const fableDrawn = chartOf(fable, { ...WEEK, share: { "Fable 5.2": 1 }, to: 40 });
 const idle = { ...chartOf({ ...fable, percent: 0 }, { ...WEEK, share: { "Fable 5.2": 1 }, to: 25 }), modelSeries: [{ displayName: "Fable 5.2", color: MODELS["Fable 5.2"], points: [{ t: iso(now - 60 * HOUR), percent: 0 }, { t: iso(now), percent: 100 }] }] };
 const month = chartOf({ ...week, label: "Monthly", percent: 48, risk: undefined, forecast: {} }, { hours: 720, left: 300, share: { "Opus 5.6": 1 }, to: 80 });
-const drawnOne = show(one(gift, [sessionDrawn, weekDrawn, fableDrawn]));
+const drawnOne = show(one(gift, [sessionDrawn, weekDrawn, fableDrawn], me, counted));
 
 // Outages, as the providers' status pages tell them.
 const incident = (name, impact, phase, hours, lastMessage) => ({ id: name, name, impact, phase, startedAt: iso(now - hours * HOUR), lastMessage, url: "https://status.example.com/i" });
@@ -77,6 +85,11 @@ export const states = {
   chartMonth: { ...show(one(claude, [month])), shown: "default/W" },
   chartOld: { ...show(one({ ...claude, fetchedAt: "2026-01-07T09:00:00Z" }, [sessionDrawn, weekDrawn])), shown: "default/W" },
   chartNone: { ...show(one(claude, [session, week])), shown: "default/W" },
+  spendToday: { ...show(one(claude, [session, week, fable], me, counted)), shown: "default/today" },
+  spendMonth: { ...show(one(claude, [session, week, fable], me, counted)), shown: "default/30d" },
+  spendUnpriced: { ...show(one(claude, [week], me, strange)), shown: "default/7d" },
+  spendNone: { ...show(one(claude, [week], me, strange)), shown: "default/today" },
+  spendOld: { ...show(one({ ...claude, fetchedAt: "2026-01-05T11:58:00Z", generatedAt: "2026-01-05T11:58:00Z" }, [week], me, strange)), shown: "default/30d" },
   logos: show(...[claude, codex, gemini, antigravity, unknown].map((s, i) => one(s, [meter("W", "Weekly", 20 + i, "resets Fri 14:00")], { id: `${i}`, label: s.agentName }))),
   gifts: show(one(gift, [session, week, fable])),
   giftsTold: { ...show(one({ ...gift, savedResets: known(reset, whole) }, [week, fable])), told: `default/${offer.caption} ${offer.startsAt}` },

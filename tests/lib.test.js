@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accountView, accountsOf, heightAt, issuesOf, placeOf, problemOf, readingAt, ringsOf, ringSizes, textColor, ticksOf, workAt } from "../mods/agent-usage/lib.js";
+import { accountView, accountsOf, heightAt, issuesOf, money, placeOf, problemOf, readingAt, ringsOf, ringSizes, textColor, ticksOf, tokens, workAt } from "../mods/agent-usage/lib.js";
 import { place } from "../scripts/place.js";
 
 const now = Date.parse("2026-01-07T12:00:00Z"), account = { id: "default", label: "dev@example.com" };
@@ -176,4 +176,26 @@ test("what is wrong at the providers whose accounts show, the worst first", () =
   // Only a link that is one, and a long message is cut between words.
   assert.equal(issues({ incidents: [incident("x", "minor", { url: "file:///etc" })] })[0].url, "https://example.com");
   assert.match(issues({ incidents: [incident("x", "minor", { lastMessage: "word ".repeat(60) })] })[0].message, /word…$/);
+});
+test("tokens and amounts are written as in the menu bar's panel", () => {
+  assert.deepEqual([0, 999, 1000, 12345, 123456, 4e6, 2.35e9].map(tokens), ["0", "999", "1K", "12.3K", "123K", "4M", "2.4B"]);
+  assert.deepEqual([null, 0, 0.004, 0.2, 99.5, 100.4, 5400, 1234567].map(money), ["—", "$0.00", "<$0.01", "$0.20", "$99.50", "$100", "$5,400", "$1,234,567"]);
+});
+const used = (name, cost, tally = { input: 1, cacheCreation: 2, cacheCreation1h: 2, cacheRead: 30, output: 4 }) => ({ id: name, displayName: name, color: { red: 1, green: 1, blue: 1 }, cost, tally });
+const spend = (counted, generatedAt = "2026-01-07T11:59:00Z") => accountView(account, { ...status, generatedAt }, [], now, counted).spend;
+test("a period is the sum of its models, and what has no price isn't free", () => {
+  const [today, week] = spend([[used("a", undefined)], [used("a", 1.5), used("b", undefined), used("c", 2)], null]);
+  assert.deepEqual([today.id, today.tokens, today.cost, today.unpriced], ["today", 37, null, 1]);
+  assert.deepEqual([week.id, week.tokens, week.cost, week.unpriced], ["7d", 111, 3.5, 1]);
+  assert.deepEqual([week.models[0].fresh, week.models[0].cached, week.models[0].output], [3, 30, 4]);
+});
+test("nothing used today is zero, nothing used ever isn't shown", () => {
+  const [today, week] = spend([[], [used("a", 1)], null]);
+  assert.deepEqual([today.tokens, today.cost, week.cost], [0, 0, 1]);
+  assert.deepEqual([spend([[], [], []]), spend([null, null, null]), spend(undefined)], [[], [], []]);
+});
+test("an engine that stopped yesterday knows nothing about today", () => {
+  const all = [[used("a", 1)], [used("a", 1)], [used("a", 1)]];
+  assert.deepEqual(spend(all).map((p) => [p.id, p.grey]), [["today", false], ["7d", false], ["30d", false]]);
+  assert.deepEqual(spend(all, "2026-01-06T09:00:00Z").map((p) => [p.id, p.grey]), [["7d", true], ["30d", true]]);
 });

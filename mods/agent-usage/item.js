@@ -7,10 +7,10 @@ import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, Popup } from "gpui-base";
 import { exec, settings, theme, window } from "herdr";
 import { Arrow, Chart, Models, Rings, saying } from "./draw.js";
-import { accountView, accountsOf, color, issuesOf, problemOf, ringsOf, textColor } from "./lib.js";
+import { accountView, accountsOf, color, issuesOf, money, PERIODS, problemOf, ringsOf, textColor, tokens } from "./lib.js";
 import { pointerGone, pointerMoved, within } from "./pointer.js";
 
-const EVERY = 30000, WIDTH = 340, GAP = 6, LOOK = "agent-usage.look";
+const EVERY = 30000, WIDTH = 340, GAP = 6, COUNTS = [46, 46, 46, 56], LOOK = "agent-usage.look";
 // The logos Herdr has among its program icons, by Agent Usage's name for the provider. One of a single color takes the provider's, as an
 // image it has a faint square around it on light.
 const LOGOS = { claude: svg, codex: image, antigravity: image, gemini: svg };
@@ -22,10 +22,11 @@ export class Usage {
     this.issues = []; // what is wrong at the providers right now
     this.open = false; // the card shows
     this.pinned = false; // a click (or the palette) keeps it until the next one
-    this.shown = null; // the limit whose chart shows, as "account/limit"
+    this.shown = null; // what the card beside it is about, as "account/limit" or "account/period"
     this.at = null; // where the pointer is in the chart
     this.told = null; // the offer whose sentence shows, as "account/offer"
     this.boxes = {};
+    this.counted = {}; // the last tokens of each account and period
     this.look = localStorage.getItem(LOOK) === "rings" ? "rings" : "numbers";
     this.load(cx);
     cx.timer.every(EVERY, (cx) => { if (window()?.visible !== false) this.load(cx); });
@@ -40,6 +41,14 @@ export class Usage {
     });
   }
 
+  // What the account used in one of PERIODS, by model. The limits don't depend on it: when it can't be read, the last answer stays,
+  // and null means that there was none yet. The command stops with 20 when nothing was counted in that time.
+  async count(id, period) {
+    const key = `${id}/${period.id}`, r = await exec("agent-usage", ["models", "--json", ...period.range, "--account", id], { timeout: 10000 }).catch(() => null);
+    try { if (r?.code === 0 || r?.code === 20) this.counted[key] = r.code ? [] : JSON.parse(r.stdout); } catch { /* garbled */ }
+    return this.counted[key] ?? null;
+  }
+
   async read() {
     const ask = async (...args) => {
       let r;
@@ -52,8 +61,8 @@ export class Usage {
       // An Agent Usage from before `harnesses` knows nothing about the providers, and the rest still shows.
       const [tsv, harnesses] = await Promise.all([ask("accounts", "--raw"), ask("harnesses", "--json").then(JSON.parse).catch(() => null)]), list = accountsOf(tsv);
       this.accounts = await Promise.all(list.map(async (a) => {
-        const [status, limits] = await Promise.all(["status", "limits"].map((noun) => ask(noun, "--json", "--account", a.id)));
-        return accountView(a, JSON.parse(status), JSON.parse(limits), Date.now());
+        const [counted, status, limits] = await Promise.all([Promise.all(PERIODS.map((p) => this.count(a.id, p))), ...["status", "limits"].map((noun) => ask(noun, "--json", "--account", a.id))]);
+        return accountView(a, JSON.parse(status), JSON.parse(limits), Date.now(), counted);
       }));
       this.issues = issuesOf(harnesses, this.accounts.map((a) => a.provider), Date.now());
       this.problem = list.length ? null : { text: "No account is switched on in Agent Usage.", command: null };
@@ -149,12 +158,13 @@ export class Usage {
     return m.level === "critical" ? t.blocked : t.foreground;
   }
 
-  // The card, with the chart at its left. A window too narrow for both has the chart above.
+  // The card, with what it's about at its left: a limit's chart, or a period's models. A window too narrow for both has that above.
   cards(t) {
-    const [a, m] = (this.accounts ?? []).flatMap((a) => a.meters.map((m) => [a, m])).find(([a, m]) => this.shown === `${a.id}/${m.id}`) ?? [];
-    if (!m) return this.card(t);
+    const all = (this.accounts ?? []).flatMap((a) => [...a.meters.map((m) => [`${a.id}/${m.id}`, () => this.chart(t, a, m)]), ...a.spend.map((p) => [`${a.id}/${p.id}`, () => this.models(t, p)])]);
+    const [, beside] = all.find(([key]) => this.shown === key) ?? [];
+    if (!beside) return this.card(t);
     const room = (globalThis.window.viewport_size?.().width ?? Infinity) / (settings().zoom ?? 1);
-    return (room > 2 * WIDTH + GAP + 20 ? h_flex() : v_flex()).items_end().child(this.chart(t, a, m)).child(this.card(t));
+    return (room > 2 * WIDTH + GAP + 20 ? h_flex() : v_flex()).items_end().child(beside()).child(this.card(t));
   }
 
   chart(t, a, m) {
@@ -167,6 +177,22 @@ export class Usage {
       .children(chart ? [Chart(t, chart, { inks, at: this.at, now: Date.now(), zoom: settings().zoom ?? 1, onPoint: point })] : [div().text_size(11).text_color(t.muted).child("Not enough readings in this window yet.")])
       .when(Boolean(chart?.models.length), (el) => el.child(v_flex().gap(6).child(Models(t, chart, { inks, at: this.at }))
         .child(div().text_size(10).text_color(t.dim).child("Models: from this computer's sessions only."))));
+  }
+
+  // A period's tokens and estimated cost by model, in the columns of Agent Usage's own table.
+  models(t, p) {
+    const row = (name, values) => h_flex().gap(8).items_center().child(h_flex().flex_1().min_w(0).gap(6).items_center().children(name))
+      .children(values.map((v, i) => div().flex_none().w(COUNTS[i]).text_right().child(v)));
+    return this.panel(t, "chart").mr(GAP).gap(10)
+      .child(h_flex().gap(8).items_center().child(div().flex_1().font_semibold().child(p.name)).child(div().flex_none().text_size(10.5).text_color(t.muted).child(`${tokens(p.tokens)} tokens`)))
+      .children(p.models.length ? [
+        v_flex().items_center().child(div().text_size(18).font_semibold().child(p.cost === null ? "—" : `≈ ${money(p.cost)}`))
+          .child(div().text_size(10.5).text_color(t.muted).child(["at API list prices", p.unpriced && `${p.unpriced} unpriced`].filter(Boolean).join(" · "))),
+        v_flex().gap(4).text_size(10.5).child(row(["model"], ["input", "cached", "output", "est. cost"]).text_size(10).text_color(t.dim))
+          .children(p.models.map((m) => row([div().size(6).rounded(3).flex_none().bg(textColor(m.color, !settings().dark)), div().flex_1().min_w(0).truncate().text_color(t.muted).child(m.name)],
+            [tokens(m.fresh), tokens(m.cached), tokens(m.output), money(m.cost)]))),
+      ] : [div().text_size(11).text_color(t.muted).child("Nothing used yet.")])
+      .child(div().text_size(10).text_color(t.dim).child("What the tokens would cost through the API, not what your plan costs. From this computer's sessions only."));
   }
 
   panel(t, part) {
@@ -222,7 +248,20 @@ export class Usage {
       .children(a.offers.map((o) => this.offer(t, a, o)))
       .children(a.meters.map((m) => this.meter(t, a, m)))
       .when(!a.meters.length && !a.error, (el) => el.child(div().text_size(11).text_color(t.muted).child("No limits reported yet.")))
-      .children(a.resets.map((r) => this.line(t, r.name, r.value, { quiet: r.unsure, warn: r.warn }).when(Boolean(r.detail), (el) => el.child(this.small(t, r.detail)))));
+      .children(a.resets.map((r) => this.line(t, r.name, r.value, { quiet: r.unsure, warn: r.warn }).when(Boolean(r.detail), (el) => el.child(this.small(t, r.detail)))))
+      .when(a.spend.length > 0, (el) => el.child(this.spend(t, a)));
+  }
+
+  // What the account used, and what that would cost. Resting on a line opens its models.
+  spend(t, a) {
+    const row = (...texts) => h_flex().mx(-6).px(6).py(2).gap(8).rounded(5).children(texts.map((text, i) => (i ? div().flex_none().w(64).text_right() : div().flex_1().min_w(0)).child(text)));
+    return v_flex().mt(4)
+      .child(row("On this computer", "tokens", "est. cost").text_size(10).text_color(t.dim))
+      .children(a.spend.map((p) => {
+        const key = `${a.id}/${p.id}`;
+        return row(p.name, tokens(p.tokens), div().font_semibold().child(money(p.cost))).id(`agent-usage-${key}`).when(p.grey, (el) => el.text_color(t.muted)).when(this.shown === key, (el) => el.bg(t.hover))
+          .on_mouse_move((e) => { this.row = { limit: key, box: e.bounds }; });
+      }));
   }
 
   // Something about an account that isn't a limit: what it is, and until when.
