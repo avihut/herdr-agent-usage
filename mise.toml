@@ -29,5 +29,5 @@ usage = 'arg "<mod>"'
 run = '''
 mod="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/${usage_mod?}"
 [ -f "$mod/main.js" ] || { echo "There is no mod at $mod" >&2; exit 1; }
-mkdir -p "$mod/agent-usage" && for f in lib draw pointer item; do cp "mods/agent-usage/$f.js" "$mod/agent-usage/"; done
+mkdir -p "$mod/agent-usage" && for f in lib draw glass pointer item; do cp "mods/agent-usage/$f.js" "$mod/agent-usage/"; done
 '''

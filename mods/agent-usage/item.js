@@ -6,11 +6,12 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, Popup } from "gpui-base";
 import { exec, settings, theme, window } from "herdr";
-import { Arrow, Chart, curvesOf, Models, Rings, saying, Shine } from "./draw.js";
-import { accountView, accountsOf, color, glassOf, issuesOf, money, PERIODS, problemOf, ringsOf, textColor, tokens } from "./lib.js";
+import { Arrow, Chart, curvesOf, Models, Rings, saying } from "./draw.js";
+import { glassOf, paneOf } from "./glass.js";
+import { accountView, accountsOf, besideOf, color, issuesOf, money, PERIODS, problemOf, ringsOf, textColor, tokens } from "./lib.js";
 import { pointerGone, pointerMoved, within } from "./pointer.js";
 
-const EVERY = 30000, WIDTH = 340, GAP = 6, RADIUS = 16, COUNTS = [46, 46, 46, 56], LOOK = "agent-usage.look";
+const EVERY = 30000, STEP = 40, WIDTH = 340, GAP = 6, BELOW = 7, COUNTS = [46, 46, 46, 56], LOOK = "agent-usage.look";
 // The logos Herdr has among its program icons, by Agent Usage's name for the provider. One of a single color takes the provider's, as an
 // image it has a faint square around it on light.
 const LOGOS = { claude: svg, codex: image, antigravity: image, gemini: svg };
@@ -26,7 +27,7 @@ export class Usage {
     this.at = null; // where the pointer is in the chart
     this.told = null; // the offer whose sentence shows, as "account/offer"
     this.boxes = {};
-    this.sizes = {}; // of the card and what is beside it, for the light on their edges
+    this.place = null; // how that stands beside the card, see besideOf
     this.counted = {}; // the last tokens of each account and period
     this.look = localStorage.getItem(LOOK) === "rings" ? "rings" : "numbers";
     this.load(cx);
@@ -85,6 +86,7 @@ export class Usage {
   show(limit, cx) {
     this.shown = limit;
     this.at = this.boxes.chart = null;
+    this.place = limit === null ? null : besideOf(this.row?.limit === limit && this.row.box, this.boxes.card, settings().zoom ?? 1);
     this.ready();
     cx.notify();
   }
@@ -106,23 +108,23 @@ export class Usage {
   flip(cx) { this.wear(this.look === "rings" ? "numbers" : "rings", cx); }
 
   // The pointer is on the item, the card or the chart. Resting on the item opens the card, resting on a limit in the card opens its
-  // chart, and leaving them all for a moment closes them: time enough to cross the gaps. A limit crossed on the way to the chart
-  // doesn't take it over. A pinned card stays, without a chart.
+  // chart, and leaving them all for a moment closes them: time enough to cross the gaps. Another chart takes a little longer, so that a
+  // limit crossed on the way to the one that shows doesn't take it over. A pinned card stays, without a chart.
   over(part, e, cx) {
     pointerMoved(e.position);
     this.boxes[part] = e.bounds;
     if (this.watch) return;
     let on = 0, away = 0, rest = 0, aim = null;
-    this.watch = cx.timer.every(100, (cx) => {
+    this.watch = cx.timer.every(STEP, (cx) => {
       const { item, card, chart } = this.boxes;
       if (!pointerGone([item, this.open && card, this.shown && chart])) {
         away = 0;
-        if (++on >= 2 && !this.open) { this.open = true; cx.notify(); }
+        if (++on >= 3 && !this.open) { this.open = true; cx.notify(); }
         const limit = this.open && this.row && !pointerGone([this.row.box]) ? this.row.limit : null;
         rest = limit !== null && limit === aim ? rest + 1 : 0;
         aim = limit;
-        if (rest >= 1 && limit !== this.shown) this.show(limit, cx);
-      } else if (++away >= (this.open ? 3 : 1)) this.pin(this.pinned, cx);
+        if (rest >= (this.shown ? 2 : 1) && limit !== this.shown) this.show(limit, cx);
+      } else if (++away >= (this.open ? 7 : 2)) this.pin(this.pinned, cx);
     });
   }
 
@@ -175,7 +177,16 @@ export class Usage {
     const [, beside] = all.find(([key]) => this.shown === key) ?? [];
     if (!beside) return this.card(t);
     const room = (globalThis.window.viewport_size?.().width ?? Infinity) / (settings().zoom ?? 1);
-    return (room > 2 * WIDTH + GAP + 20 ? h_flex() : v_flex()).items_end().child(beside()).child(this.card(t));
+    if (room <= 2 * WIDTH + GAP + 20) return v_flex().items_end().child(beside()).child(this.card(t));
+    return h_flex().items_end().child(this.placed(beside())).child(this.card(t));
+  }
+
+  // Level with the line it's about. The room over it gives way when it would end below the card, and one higher than the card stands
+  // out at the top.
+  placed(panel) {
+    if (!this.place) return panel;
+    const { top, height } = this.place;
+    return v_flex().flex_none().h(height + BELOW).justify_end().child(div().flex_basis(top).flex_shrink(1).min_h(0)).child(panel).child(div().flex_basis(0).flex_grow(1).min_h(0));
   }
 
   chart(t, a, m) {
@@ -207,11 +218,8 @@ export class Usage {
   }
 
   panel(t, part) {
-    const size = this.sizes[part];
-    return v_flex().id(`agent-usage-${part}`).relative().w(WIDTH).flex_none().mb(7).px(14).py(13).rounded(RADIUS).border(1).border_color(t.border).bg(t.popover).shadow_2xl().text_size(12).text_color(t.foreground)
-      .on_mouse_move((e, cx) => this.over(part, e, cx))
-      .on_size_change(({ width, height }, cx) => { this.sizes[part] = { width: width - 2, height: height - 2 }; cx.notify(); })
-      .children(size ? Shine(t, size, RADIUS, settings().zoom ?? 1) : []);
+    return paneOf(v_flex(), div, t).id(`agent-usage-${part}`).w(WIDTH).flex_none().mb(BELOW).px(14).py(13).text_size(12)
+      .on_mouse_move((e, cx) => this.over(part, e, cx));
   }
 
   card(t) {

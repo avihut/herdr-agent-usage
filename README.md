@@ -50,7 +50,7 @@ To remove it, take the block out of the layout and delete the `mods/agent-usage`
 
 ### In a bar of your own
 
-If you have a mod that draws your bar, it can hold the item anywhere among its own. Copy `item.js`, `lib.js`, `draw.js` and `pointer.js` into an `agent-usage` folder inside that mod (`mise run embed <mod>` does it), then:
+If you have a mod that draws your bar, it can hold the item anywhere among its own. Copy `item.js`, `lib.js`, `draw.js`, `glass.js` and `pointer.js` into an `agent-usage` folder inside that mod (`mise run embed <mod>` does it), then:
 
 ```js
 import { Usage } from "./agent-usage/item.js";

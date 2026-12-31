@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accountView, accountsOf, glassOf, heightAt, issuesOf, mixed, money, placeOf, problemOf, readingAt, ringsOf, ringSizes, textColor, ticksOf, tokens, workAt } from "../mods/agent-usage/lib.js";
+import { accountView, accountsOf, besideOf, heightAt, issuesOf, money, placeOf, problemOf, readingAt, ringsOf, ringSizes, textColor, ticksOf, tokens, workAt } from "../mods/agent-usage/lib.js";
+import { glassOf, mixed } from "../mods/agent-usage/glass.js";
 import { place } from "../scripts/place.js";
 
 const now = Date.parse("2026-01-07T12:00:00Z"), account = { id: "default", label: "dev@example.com" };
@@ -211,4 +212,10 @@ test("the glass takes the theme's colors, and text on it stays readable", () => 
     assert.ok(on(g.dim) > 3, `dim ${on(g.dim)}`);
     assert.ok(contrast(g.blocked, g.popover) > 3, `blocked ${contrast(g.blocked, g.popover)}`);
   }
+});
+test("a chart stands level with its limit, whatever the zoom", () => {
+  assert.deepEqual(besideOf({ y: 380, height: 57 }, { y: 80, height: 840 }, 1), { top: 290, height: 840 });
+  assert.deepEqual(besideOf({ y: 760, height: 114 }, { y: 160, height: 1680 }, 2), { top: 290, height: 840 });
+  assert.equal(besideOf({ y: 84, height: 57 }, { y: 80, height: 300 }, 1).top, 0);
+  assert.equal(besideOf(false, { y: 80, height: 300 }, 1), null);
 });

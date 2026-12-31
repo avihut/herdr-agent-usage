@@ -7,7 +7,7 @@ import { now } from "./now.js";
 export function stage(to, names, { light = false } = {}) {
   const mod = join(import.meta.dirname, "../mods/agent-usage");
   mkdirSync(to, { recursive: true });
-  for (const f of ["mod.json", "lib.js", "draw.js", "pointer.js"]) cpSync(join(mod, f), join(to, f));
+  for (const f of ["mod.json", "lib.js", "draw.js", "glass.js", "pointer.js"]) cpSync(join(mod, f), join(to, f));
   for (const f of ["states.js", "now.js"]) cpSync(join(import.meta.dirname, f), join(to, f));
   writeFileSync(join(to, "item.js"), readFileSync(join(mod, "item.js"), "utf8").replace('from "herdr"', 'from "./host.js"').replace("now: Date.now()", `now: ${now}`));
   writeFileSync(join(to, "host.js"), `import { theme as real, settings as real2 } from "herdr";

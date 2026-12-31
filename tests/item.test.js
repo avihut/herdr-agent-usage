@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 
-const stub = "data:text/javascript," + encodeURIComponent(`export const div = 0, image = 0, svg = 0, h_flex = 0, v_flex = 0, Popup = 0, PathBuilder = 0, Background = 0, theme = 0, settings = 0;
+const stub = "data:text/javascript," + encodeURIComponent(`export const div = 0, image = 0, svg = 0, h_flex = 0, v_flex = 0, Popup = 0, PathBuilder = 0, Background = 0, theme = 0, settings = () => ({ zoom: 1 });
 export const exec = (_program, args) => globalThis.answer(args), window = () => ({ visible: true });`);
 registerHooks({ resolve: (name, context, next) => (["gpui-kit", "gpui-base", "herdr"].includes(name) ? { url: stub, shortCircuit: true } : next(name, context)) });
 const saved = new Map();
@@ -28,38 +28,40 @@ function stage() {
       if (BOXES[part]) usage.over(part, { position: pointer, bounds: BOXES[part] }, cx);
     }
   };
-  const wait = (ms) => { for (let i = 0; i < ms / 100; i++) for (const t of [...timers]) if (t.ms === 100) t.run(cx); };
+  const wait = (ms) => { for (let i = 0; i < Math.floor(ms / 40); i++) for (const t of [...timers]) if (t.ms === 40) t.run(cx); };
   return { usage, go, wait, cx };
 }
 
 test("resting on the item opens the card, passing over it doesn't", () => {
   const { usage, go, wait } = stage();
-  go("item"); wait(100); go("away"); wait(100);
+  go("item"); wait(80); go("away"); wait(80);
   assert.equal(usage.open, false);
-  go("item"); wait(200);
+  go("item"); wait(120);
   assert.equal(usage.open, true);
-  go("away"); wait(200);
+  go("away"); wait(240);
   assert.equal(usage.open, true);
-  wait(100);
+  wait(40);
   assert.equal(usage.open, false);
 });
 test("resting on a limit opens its chart, and it stays on the way there and on it", () => {
   const { usage, go, wait } = stage();
-  go("item"); wait(200); go("card", "S"); wait(200);
+  go("item"); wait(120); go("card", "S"); wait(80);
   assert.equal(usage.shown, "S");
-  go("card", "W"); wait(100); go("chart"); wait(500);
+  assert.deepEqual(usage.place, { top: 30, height: 270 });
+  go("card", "W"); wait(80); go("chart"); wait(500);
   assert.equal(usage.shown, "S");
-  go("card", "W"); wait(200);
+  go("card", "W"); wait(120);
   assert.equal(usage.shown, "W");
-  go("away"); wait(300);
-  assert.deepEqual([usage.open, usage.shown], [false, null]);
+  assert.deepEqual(usage.place, { top: 90, height: 270 });
+  go("away"); wait(280);
+  assert.deepEqual([usage.open, usage.shown, usage.place], [false, null, null]);
 });
 test("a pinned card stays when the pointer leaves, without the chart", () => {
   const { usage, go, wait, cx } = stage();
   usage.pin(true, cx);
   go("card", "W"); wait(200);
   assert.equal(usage.shown, "W");
-  go("away"); wait(300);
+  go("away"); wait(280);
   assert.deepEqual([usage.open, usage.shown], [true, null]);
 });
 test("numbers or rings, remembered", () => {

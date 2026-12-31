@@ -17,21 +17,6 @@ export function Rings(parts, ground, zoom) {
     arc(radii[i], 1, track), ...(p.part > 0 ? [arc(radii[i], Math.min(1, Math.max(0.03, p.part)), p.ink)] : [])]));
 }
 
-// The light on a pane of tinted glass, over its color and under what is on it: a sheen on the upper part, and an edge that is bright at
-// the top and the bottom and fades between them. `size` is the pane's, inside its border.
-export function Shine(t, { width, height }, radius, zoom) {
-  const at = (x, y) => [x * zoom, y * zoom], r = radius - 1.5, [l, u, w, h] = [0.5, 0.5, width - 0.5, height - 0.5], half = height / 2;
-  // Each half goes from one side around its two corners to the other.
-  const edge = (path, y, turn, far) => path.move_to(...at(l, half)).line_to(...at(l, y + turn)).arc_to(r * zoom, r * zoom, 0, false, far, ...at(l + r, y))
-    .line_to(...at(w - r, y)).arc_to(r * zoom, r * zoom, 0, false, far, ...at(w, y + turn)).line_to(...at(w, half));
-  const layer = (path, ...light) => window.paint_path(path.build(), Background.linear_gradient(...light)).absolute().inset_0(), none = "#ffffff00";
-  return [
-    layer(edge(PathBuilder.fill(), u, r, true).close(), 180, t.sheen, none),
-    layer(edge(PathBuilder.stroke(zoom), u, r, true), 180, t.edge[0], none),
-    layer(edge(PathBuilder.stroke(zoom), h, -r, false), 0, t.edge[1], none),
-  ];
-}
-
 // The arrow of something that opens: to the right, or down while it's open.
 export function Arrow(open, ink, zoom) {
   const [from, ...rest] = (open ? [[1.5, 3], [4, 5.5], [6.5, 3]] : [[3, 1.5], [5.5, 4], [3, 6.5]]).map((p) => p.map((v) => v * zoom));
