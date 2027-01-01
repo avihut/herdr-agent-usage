@@ -6,7 +6,7 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
 
 ## What you see
 
-1. **The item**, 20px high in a 28px bar, 11.8px type. For each account the provider's logo at 14px, from Herdr's program icons, then a letter for each limit in `muted` and its number in medium weight, with a `dim` dot between them. A number is in `foreground`, or in the color of its risk.
+1. **The item**, 20px high in a 28px bar, 11.8px type. For each account the provider's logo at 14px, from Herdr's program icons (Codex without the white tile it has there), then a letter for each limit in `muted` and its number in medium weight, with a `dim` dot between them. A number is in `foreground`, or in the color of its risk.
    - As rings, 18px instead of the letters and numbers: each limit is a ring that fills clockwise from the top, in the color its number has, over a track of 24% `foreground`. From the outside in: the weekly limit, the session, one model's. Three rings are 1.75px wide. A limit that isn't there leaves its room to the others, so two are 2.9px wide, and a lone one is the outer ring at 4px.
    - While something is wrong at the provider, a 7px dot at the top right of its logo, in the color of the worst: yellow for minor, orange for major, red for critical.
 2. **The card**, 340px wide, over the item with its right edge on the item's. It's a pane of tinted glass, like macOS's own menu bar panels. For each account:
@@ -52,7 +52,7 @@ An item in the bottom bar with the plan limits of your coding agents, `S34 · W5
 
 ## Watch out
 
-- A mod can't import from another mod's folder. A bar that wants the item needs its own copy of the five files.
+- A mod can't import from another mod's folder. A bar that wants the item needs its own copy of the six files, and `HERE` in `item.js` has to name their folder: a mod can't find out where it is, and a picture's path starts at Herdr's folder.
 - A block in a row has a fixed width. Measure the item with `on_size_change`, find the block by its mod in `layout()`, since its id can be anything, and call `layout.resize`. Do it only when the width changes.
 - Herdr reports no leave when the pointer goes straight out of the window, which is what happens at a bar on its bottom edge. `pointer.js` works it out from the last step.
 - `limits --json` has all that the chart needs: `series`, `modelSeries`, `stretches` and `forecast.curve`. `history` is hundreds of kilobytes for each limit.

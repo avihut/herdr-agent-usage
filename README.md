@@ -50,7 +50,7 @@ To remove it, take the block out of the layout and delete the `mods/agent-usage`
 
 ### In a bar of your own
 
-If you have a mod that draws your bar, it can hold the item anywhere among its own. Copy `item.js`, `lib.js`, `draw.js`, `glass.js` and `pointer.js` into an `agent-usage` folder inside that mod (`mise run embed <mod>` does it), then:
+If you have a mod that draws your bar, it can hold the item anywhere among its own. `mise run embed <mod>` copies what it needs into an `agent-usage` folder inside that mod. By hand that's `item.js`, `lib.js`, `draw.js`, `glass.js`, `pointer.js` and `codex.svg`, and `HERE` at the top of `item.js` has to name the new folder. Then:
 
 ```js
 import { Usage } from "./agent-usage/item.js";
@@ -79,4 +79,4 @@ mise run place <layout>
 mise run embed <mod>
 ```
 
-[RECIPE.md](RECIPE.md) describes it well enough to build again from scratch. MIT licensed. The logos are Herdr's own program icons and belong to their companies. They aren't in this repo.
+[RECIPE.md](RECIPE.md) describes it well enough to build again from scratch. MIT licensed. The logos belong to their companies. They are Herdr's own program icons and not in this repo, except for Codex: `codex.svg` is [LobeHub's icon](https://lobehub.com/icons) (MIT, the notice is in the file) without its white tile.

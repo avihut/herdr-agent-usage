@@ -29,5 +29,7 @@ usage = 'arg "<mod>"'
 run = '''
 mod="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/${usage_mod?}"
 [ -f "$mod/main.js" ] || { echo "There is no mod at $mod" >&2; exit 1; }
-mkdir -p "$mod/agent-usage" && for f in lib draw glass pointer item; do cp "mods/agent-usage/$f.js" "$mod/agent-usage/"; done
+mkdir -p "$mod/agent-usage" && for f in lib.js draw.js glass.js pointer.js codex.svg; do cp "mods/agent-usage/$f" "$mod/agent-usage/"; done
+# The copy has to know where it is, see HERE.
+sed "s|^const HERE = .*|const HERE = \"mods/$usage_mod/agent-usage\";|" mods/agent-usage/item.js > "$mod/agent-usage/item.js"
 '''

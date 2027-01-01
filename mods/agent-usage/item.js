@@ -13,8 +13,10 @@ import { pointerGone, pointerMoved, within } from "./pointer.js";
 
 const EVERY = 30000, STEP = 40, WIDTH = 340, GAP = 6, BELOW = 7, COUNTS = [46, 46, 46, 56], LOOK = "agent-usage.look";
 // The logos Herdr has among its program icons, by Agent Usage's name for the provider. One of a single color takes the provider's, as an
-// image it has a faint square around it on light.
-const LOGOS = { claude: svg, codex: image, antigravity: image, gemini: svg };
+// image it has a faint square around it on light. Herdr's Codex sits on a white tile, so that one is the mod's own.
+// A mod can't find out where it is, so HERE says it, and `mise run embed` changes it in a copy.
+const HERE = "mods/agent-usage";
+const LOGOS = { claude: [svg, "icons/claude.svg"], codex: [image, `${HERE}/codex.svg`], antigravity: [image, "icons/antigravity.svg"], gemini: [svg, "icons/gemini.svg"] };
 
 export class Usage {
   constructor(cx) {
@@ -156,8 +158,8 @@ export class Usage {
 
   // The provider's logo, or Agent Usage's sign for one that Herdr has no icon of.
   logo(a, size) {
-    const draw = LOGOS[a.provider], ink = color(a.accent);
-    return draw ? draw(`icons/${a.provider}.svg`).w(size).h(size).flex_none().when(draw === svg, (el) => el.text_color(ink)) : div().flex_none().text_color(ink).child(a.glyph);
+    const [draw, path] = LOGOS[a.provider] ?? [], ink = color(a.accent);
+    return draw ? draw(path).w(size).h(size).flex_none().when(draw === svg, (el) => el.text_color(ink)) : div().flex_none().text_color(ink).child(a.glyph);
   }
 
   alarm(t, issue) {
