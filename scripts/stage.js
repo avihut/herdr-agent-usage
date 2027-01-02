@@ -1,15 +1,15 @@
 // Makes a copy of the mod that draws given states with made-up data, instead of asking the real command. The card is drawn under
-// its item, since an open one would cover the others.
+// its item, since an open one would cover the others. `at` is where the copy will be in Herdr's folder, for its own picture.
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { now } from "./now.js";
 
-export function stage(to, names, { light = false } = {}) {
+export function stage(to, names, { light = false, at = "mods/agent-usage" } = {}) {
   const mod = join(import.meta.dirname, "../mods/agent-usage");
   mkdirSync(to, { recursive: true });
-  for (const f of ["mod.json", "lib.js", "draw.js", "glass.js", "pointer.js"]) cpSync(join(mod, f), join(to, f));
+  for (const f of ["mod.json", "lib.js", "draw.js", "glass.js", "pointer.js", "codex.svg"]) cpSync(join(mod, f), join(to, f));
   for (const f of ["states.js", "now.js"]) cpSync(join(import.meta.dirname, f), join(to, f));
-  writeFileSync(join(to, "item.js"), readFileSync(join(mod, "item.js"), "utf8").replace('from "herdr"', 'from "./host.js"').replace("now: Date.now()", `now: ${now}`));
+  writeFileSync(join(to, "item.js"), readFileSync(join(mod, "item.js"), "utf8").replace('from "herdr"', 'from "./host.js"').replace("now: Date.now()", `now: ${now}`).replace(/^const HERE = .*$/m, `const HERE = ${JSON.stringify(at)};`));
   writeFileSync(join(to, "host.js"), `import { theme as real, settings as real2 } from "herdr";
 const LIGHT = { chrome: "#f4f4f5", popover: "#ffffff", border: "#dcdce0", dim: "#8b8b94", muted: "#62626b", foreground: "#1c1c21", hover: "#e6e6ea", input: "#d5d5db", blocked: "#c93a3a", working: "#a86a00" };
 export const theme = () => (${light} ? LIGHT : real());
